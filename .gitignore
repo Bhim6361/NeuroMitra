@@ -16,11 +16,13 @@ out/
 *.p12
 credentials.json
 secrets.json
+.streamlit/secrets.toml
 
 # Python / backend environments (if placed locally during testing)
 __pycache__/
 *.py[cod]
 .venv/
+.venv*/
 venv/
 env/
 

@@ -10,6 +10,7 @@ Frontend web dashboard for **NeuroMitra** (Team TechNova), an AI-powered EEG sei
 
 - **Multi-Channel Scalp EEG Visualization & Playback**: HiDPI canvas rendering (`Fp1-F7`, `F7-T7`, `T7-P7`, `P7-O1` or backend-provided channels) with play/pause, restart, `0.5× / 1× / 2×` speed toggle, timeline scrubber, click-to-scrub, and hover timestamp readout.
 - **Three Classification States**: Clear visual indicators for **`NORMAL`**, **`SEIZURE ALERT`**, and **`UNCERTAIN`** (signal-quality gated for human review).
+- **Experimental 2-Hour Seizure-Risk Forecast Panel**: Displays backend-provided risk score, risk status (`Low risk`, `Moderate risk`, `Risk elevated`), prediction timestamp, and EEG data freshness (`Fresh` vs `Stale > 5m`). Clearly distinguishes `"Risk elevated"` (forecast that a seizure may occur within the next 2 hours; not a confirmed seizure) from `"Seizure detected"` (shown only when explicitly reported by the backend), with loading, offline/API error, stale-data, and valid-prediction states.
 - **Model Comparison & Metrics**: Switch between **Compact CNN** and **Random Forest** (`cnn` / `rf`) and inspect seizure sensitivity, clean signal pass rate, false alarms per hour, detection delay, and uncertain gated percentage.
 - **EEG Recording Upload**: Drag-and-drop or browse `.edf`, `.csv`, `.npy`, `.json`, or `.txt` EEG files to send to `POST /api/analyze`, with loading indicators, API connection status (`Live API` / `Demo Mode`), and error banners.
 - **Caregiver Alerts & Human Review Log**: Dispatch caregiver alerts, trigger clinician/caregiver review requests, filter alert history (`All`, `Seizure`, `Needs Review`), confirm or mark false alarms, add inline review notes, and export to CSV.
@@ -63,6 +64,25 @@ Checks whether the backend is online.
   "sampling_rate_hz": 256
 }
 ```
+
+### 1B. `GET /api/risk-forecast`
+Returns the experimental 2-hour seizure-risk forecast for the current patient/model (also accepted optionally as `risk_forecast` inside `POST /api/analyze`).
+- **Query params sent by frontend**: `patient_id` *(optional)*, `model` (`"cnn"` or `"rf"`), `horizon_hours=2`
+```json
+{
+  "risk_score": 0.72,
+  "status": "Risk elevated",
+  "seizure_detected": false,
+  "prediction_timestamp": "2026-12-03T17:10:00Z",
+  "eeg_timestamp": "2026-12-03T17:09:42Z",
+  "data_age_sec": 18,
+  "is_stale": false,
+  "horizon_hours": 2,
+  "model_name": "Experimental 2-Hr Forecast",
+  "summary": "Experimental 2-hour forecast only — not a confirmed seizure or medical diagnosis."
+}
+```
+> Field names and horizon/staleness defaults are configurable in `RISK_FIELD_PLACEHOLDERS` and `RISK_FORECAST_CONFIG` (`defaultHorizonHours: 2`, `staleThresholdSec: 300`) at the top of [app.js](./app.js).
 
 ### 2. `POST /api/analyze` (`multipart/form-data`)
 Accepts an uploaded EEG recording (`file`, `model`, optional `patient_id`) and returns signals, classification, confidence, and optional metrics.

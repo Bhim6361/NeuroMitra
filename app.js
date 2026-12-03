@@ -21,11 +21,32 @@ const PLAYBACK_SPEEDS = [0.5, 1, 2];
 // ===========================================================================
 const API_ENDPOINTS = {
   health: '/api/health',                                 // GET  -> { status, service, models }
+  riskForecast: '/api/risk-forecast',                    // GET  -> 2-hour experimental risk score & freshness
   analyze: '/api/analyze',                               // POST -> multipart/form-data (file, model, patient_id)
   predict: '/api/predict',                               // POST -> JSON ({ recording_id, segment_id, model })
   metrics: '/api/metrics',                               // GET  -> { cnn: {...}, rf: {...} }
   alerts: '/api/alerts',                                 // GET / POST -> caregiver alert history & dispatch
   reviewAlert: (id) => `/api/alerts/${encodeURIComponent(id)}/review` // PATCH -> { review_status, review_note }
+};
+
+// Configuration for the "Experimental seizure-risk forecast — next 2 hours" panel
+const RISK_FORECAST_CONFIG = {
+  defaultHorizonHours: 2,   // Forecast horizon: 2 hours
+  staleThresholdSec: 300,   // EEG older than 5 minutes (300s) is flagged as STALE DATA
+  refreshIntervalMs: 30000  // Auto-refresh interval when backend is connected
+};
+
+const RISK_FIELD_PLACEHOLDERS = {
+  riskScore: 'risk_score',                     // Expected: 0..1 or 0..100
+  status: 'status',                            // Expected: 'Low risk' | 'Moderate risk' | 'Risk elevated'
+  seizureDetected: 'seizure_detected',         // Optional explicit boolean from backend (true only when detected)
+  predictionTimestamp: 'prediction_timestamp', // Expected: ISO-8601 string or epoch ms
+  eegTimestamp: 'eeg_timestamp',               // Expected: ISO-8601 string of latest EEG sample
+  dataAgeSec: 'data_age_sec',                  // Optional numeric age of EEG data in seconds
+  isStale: 'is_stale',                         // Optional boolean flag from backend
+  horizonHours: 'horizon_hours',               // Expected: 2 (or horizon_minutes: 120)
+  modelName: 'model_name',                     // Optional model label
+  summary: 'summary'                           // Optional short explanation string
 };
 
 const API_FIELD_PLACEHOLDERS = {
@@ -137,6 +158,28 @@ const DEMO_MODELS = {
   }
 };
 
+// Mock 2-hour experimental risk forecasts used ONLY when the backend API is unavailable
+const DEMO_RISK_FORECASTS = {
+  normal: {
+    riskScore: 14,
+    status: 'Low risk',
+    dataAgeSec: 12,
+    summary: 'Demo data only: baseline interictal trends indicate low 2-hour risk.'
+  },
+  seizure: {
+    riskScore: 78,
+    status: 'Risk elevated',
+    dataAgeSec: 8,
+    summary: 'Demo data only: Risk elevated (forecast for next 2 hours) — not a confirmed seizure.'
+  },
+  uncertain: {
+    riskScore: 46,
+    status: 'Moderate risk',
+    dataAgeSec: 420, // 7 minutes old -> demonstrates Stale Data state in Demo Mode
+    summary: 'Demo data only: recent EEG contains artifacts and is older than 5 minutes (stale data).'
+  }
+};
+
 // ---------------------------------------------------------------------------
 // 2. Application State
 // ---------------------------------------------------------------------------
@@ -153,6 +196,23 @@ const state = {
   backendMetrics: null, // optional metrics returned from backend
   selectedFile: null,
   isUploading: false,
+
+  // Experimental 2-Hour Seizure Risk Forecast state
+  risk: {
+    statusState: 'offline', // 'loading' | 'ready' | 'offline' | 'stale' | 'error'
+    isDemo: true,
+    riskScore: 78,
+    riskStatus: 'Risk elevated',
+    seizureDetected: false,
+    predictionTimestamp: null,
+    eegTimestamp: null,
+    dataAgeSec: 8,
+    isStale: false,
+    horizonHours: RISK_FORECAST_CONFIG.defaultHorizonHours,
+    modelLabel: 'Demo forecast model',
+    summary: 'Demo data only: Risk elevated (forecast for next 2 hours) — not a confirmed seizure.',
+    errorMessage: null
+  },
 
   // Playback state
   playhead: 4.2,
@@ -373,9 +433,10 @@ async function checkBackendHealth(showFeedback = false) {
       modalDetail.className = 'font-body text-body-sm text-forest';
     }
 
-    // Try loading backend metrics and alert history if endpoints exist
+    // Try loading backend metrics, alert history, and 2-hour risk forecast
     fetchBackendMetrics();
     fetchBackendAlerts();
+    refreshRiskForecast(false);
 
     if (showFeedback) {
       showToast('Backend Connected', `Connected to FastAPI at ${state.apiBaseUrl}`, 'cloud_done');
@@ -386,6 +447,14 @@ async function checkBackendHealth(showFeedback = false) {
     state.backendConnected = false;
     state.backendChecking = false;
     renderConnectionStatus();
+    if (state.mode === 'demo') {
+      applyDemoRiskForecast();
+      renderRiskPanel();
+    } else {
+      state.risk.statusState = 'offline';
+      state.risk.errorMessage = 'Backend went offline before forecast could refresh.';
+      renderRiskPanel();
+    }
 
     const modalDetail = document.getElementById('modal-connection-detail');
     if (modalDetail) {
@@ -639,6 +708,12 @@ async function uploadAndAnalyze() {
       state.backendMetrics = normalized.metrics;
     }
 
+    if (rawResponse && rawResponse.risk_forecast) {
+      applyBackendRiskForecast(rawResponse.risk_forecast);
+    } else {
+      refreshRiskForecast(false);
+    }
+
     const activeSeg = getActiveSegmentData();
     state.playhead = 0;
 
@@ -676,6 +751,9 @@ function selectDemoSegment(key) {
   state.mode = 'demo';
   state.currentDemoKey = key;
   state.playhead = key === 'seizure' ? 4.2 : 0;
+  if (!state.backendConnected) {
+    applyDemoRiskForecast();
+  }
   renderAll();
 }
 
@@ -690,6 +768,9 @@ function selectBackendSegment(index) {
 function switchToDemoMode() {
   state.mode = 'demo';
   state.playhead = state.currentDemoKey === 'seizure' ? 4.2 : 0;
+  if (!state.backendConnected) {
+    applyDemoRiskForecast();
+  }
   hideStatusBanner();
   renderAll();
   replayPeakAnimations();
@@ -753,6 +834,11 @@ async function setModel(modelKey) {
   }
 
   state.currentModel = modelKey;
+  if (!state.backendConnected) {
+    state.risk.modelLabel = `Demo (${DEMO_MODELS[modelKey].label})`;
+  } else {
+    refreshRiskForecast(false);
+  }
   renderAll();
   replayPeakAnimations();
 }
@@ -935,8 +1021,333 @@ function renderAll() {
   renderSegmentButtons();
   renderHeroAndHeader();
   renderMetrics();
+  renderRiskPanel();
   renderAlertLog();
   drawEEG();
+}
+
+// ---------------------------------------------------------------------------
+// 7B. Experimental 2-Hour Seizure Risk Forecast Logic & Rendering
+// ---------------------------------------------------------------------------
+
+function normalizeRiskStatusLabel(rawStatus, scorePct) {
+  const upper = String(rawStatus || '').trim().toUpperCase();
+  if (upper.includes('ELEVATED') || upper.includes('HIGH')) return 'Risk elevated';
+  if (upper.includes('MODERATE') || upper.includes('MEDIUM') || upper.includes('UNCERTAIN')) return 'Moderate risk';
+  if (upper.includes('LOW')) return 'Low risk';
+  if (typeof scorePct === 'number' && !Number.isNaN(scorePct)) {
+    if (scorePct >= 65) return 'Risk elevated';
+    if (scorePct >= 35) return 'Moderate risk';
+    return 'Low risk';
+  }
+  return 'Unavailable';
+}
+
+function formatLocalTimestamp(isoOrMs) {
+  if (!isoOrMs) return '--:--:--';
+  const d = new Date(isoOrMs);
+  if (Number.isNaN(d.getTime())) return String(isoOrMs);
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function formatFreshnessAge(ageSec) {
+  if (typeof ageSec !== 'number' || Number.isNaN(ageSec) || ageSec < 0) return 'Unknown';
+  const rounded = Math.round(ageSec);
+  if (rounded < 60) return `${rounded}s ago`;
+  const mins = Math.floor(rounded / 60);
+  const remSec = rounded % 60;
+  if (mins < 60) return remSec > 0 ? `${mins}m ${remSec}s ago` : `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  return `${hrs}h ${mins % 60}m ago`;
+}
+
+function applyDemoRiskForecast() {
+  const preset = DEMO_RISK_FORECASTS[state.currentDemoKey] || DEMO_RISK_FORECASTS.seizure;
+  const nowMs = Date.now();
+  const isStale = preset.dataAgeSec > RISK_FORECAST_CONFIG.staleThresholdSec;
+
+  state.risk = {
+    statusState: isStale ? 'stale' : 'offline',
+    isDemo: true,
+    riskScore: preset.riskScore,
+    riskStatus: preset.status,
+    seizureDetected: false,
+    predictionTimestamp: nowMs,
+    eegTimestamp: nowMs - preset.dataAgeSec * 1000,
+    dataAgeSec: preset.dataAgeSec,
+    isStale,
+    horizonHours: RISK_FORECAST_CONFIG.defaultHorizonHours,
+    modelLabel: `Demo (${DEMO_MODELS[state.currentModel].label})`,
+    summary: preset.summary,
+    errorMessage: null
+  };
+}
+
+function normalizeRiskForecastResponse(raw) {
+  const R = RISK_FIELD_PLACEHOLDERS;
+  const rawScore = Number(raw[R.riskScore] ?? raw.score ?? raw.probability);
+  if (Number.isNaN(rawScore)) {
+    throw new Error('Backend risk response is missing a valid numeric risk_score.');
+  }
+  const scorePct = Math.max(0, Math.min(100, rawScore <= 1 ? rawScore * 100 : rawScore));
+
+  const predTs = raw[R.predictionTimestamp] || Date.now();
+  const eegTs = raw[R.eegTimestamp] || null;
+
+  let dataAgeSec = typeof raw[R.dataAgeSec] === 'number' ? raw[R.dataAgeSec] : null;
+  if (dataAgeSec === null && eegTs) {
+    const parsedEeg = new Date(eegTs).getTime();
+    if (!Number.isNaN(parsedEeg)) {
+      dataAgeSec = Math.max(0, (Date.now() - parsedEeg) / 1000);
+    }
+  }
+
+  const isStale = Boolean(raw[R.isStale]) ||
+    (typeof dataAgeSec === 'number' && dataAgeSec > RISK_FORECAST_CONFIG.staleThresholdSec);
+
+  const rawHours = Number(raw[R.horizonHours]);
+  const rawMinutes = Number(raw.horizon_minutes);
+  const horizonHours = !Number.isNaN(rawHours) && rawHours > 0
+    ? rawHours
+    : (!Number.isNaN(rawMinutes) && rawMinutes > 0 ? Math.round((rawMinutes / 60) * 10) / 10 : RISK_FORECAST_CONFIG.defaultHorizonHours);
+
+  return {
+    riskScore: Math.round(scorePct),
+    riskStatus: normalizeRiskStatusLabel(raw[R.status], scorePct),
+    seizureDetected: raw[R.seizureDetected] === true,
+    predictionTimestamp: predTs,
+    eegTimestamp: eegTs,
+    dataAgeSec,
+    isStale,
+    horizonHours,
+    modelLabel: raw[R.modelName] || DEMO_MODELS[state.currentModel].label,
+    summary: raw[R.summary] || `Experimental ${horizonHours}-hour seizure risk forecast computed by backend service.`
+  };
+}
+
+function applyBackendRiskForecast(raw) {
+  const normalized = normalizeRiskForecastResponse(raw);
+  state.risk = {
+    statusState: normalized.isStale ? 'stale' : 'ready',
+    isDemo: false,
+    riskScore: normalized.riskScore,
+    riskStatus: normalized.riskStatus,
+    seizureDetected: normalized.seizureDetected,
+    predictionTimestamp: normalized.predictionTimestamp,
+    eegTimestamp: normalized.eegTimestamp,
+    dataAgeSec: normalized.dataAgeSec,
+    isStale: normalized.isStale,
+    horizonHours: normalized.horizonHours,
+    modelLabel: normalized.modelLabel,
+    summary: normalized.summary,
+    errorMessage: null
+  };
+}
+
+async function refreshRiskForecast(manual = false) {
+  state.risk.statusState = 'loading';
+  state.risk.errorMessage = null;
+  renderRiskPanel();
+
+  if (!state.backendConnected) {
+    if (manual) {
+      const connected = await checkBackendHealth(false);
+      if (connected) return; // checkBackendHealth triggers refreshRiskForecast(false)
+    }
+    applyDemoRiskForecast();
+    renderRiskPanel();
+    return;
+  }
+
+  try {
+    const patientInput = document.getElementById('patient-id-input');
+    const patientId = patientInput ? patientInput.value.trim() : '';
+    const params = new URLSearchParams();
+    if (patientId) params.set('patient_id', patientId);
+    params.set('model', state.currentModel);
+    params.set('horizon_hours', String(RISK_FORECAST_CONFIG.defaultHorizonHours));
+
+    const raw = await apiFetchJson(`${API_ENDPOINTS.riskForecast}?${params.toString()}`, { method: 'GET' }, 8000);
+    applyBackendRiskForecast(raw);
+  } catch (err) {
+    state.risk = {
+      ...state.risk,
+      statusState: 'error',
+      isDemo: false,
+      riskScore: null,
+      riskStatus: 'Unavailable',
+      seizureDetected: false,
+      errorMessage: err.message || 'Failed to fetch 2-hour seizure risk forecast.'
+    };
+  }
+  renderRiskPanel();
+}
+
+function tickRiskFreshness() {
+  const r = state.risk;
+  if (r.statusState === 'loading' || r.statusState === 'error') return;
+  if (r.eegTimestamp) {
+    const parsed = new Date(r.eegTimestamp).getTime();
+    if (!Number.isNaN(parsed)) {
+      r.dataAgeSec = Math.max(0, (Date.now() - parsed) / 1000);
+      if (r.dataAgeSec > RISK_FORECAST_CONFIG.staleThresholdSec) {
+        r.isStale = true;
+        r.statusState = 'stale';
+      }
+      renderRiskPanel();
+    }
+  }
+}
+
+function renderRiskPanel() {
+  const r = state.risk;
+  const activeSeg = getActiveSegmentData();
+
+  const sourceBadge = document.getElementById('risk-source-badge');
+  const distinctionPill = document.getElementById('risk-distinction-pill');
+  const freshnessPill = document.getElementById('risk-freshness-pill');
+  const freshnessText = document.getElementById('risk-freshness-text');
+  const refreshIcon = document.getElementById('risk-refresh-icon');
+  const banner = document.getElementById('risk-state-banner');
+  const bannerIcon = document.getElementById('risk-state-icon');
+  const bannerMsg = document.getElementById('risk-state-message');
+  const retryBtn = document.getElementById('risk-retry-btn');
+
+  const scoreEl = document.getElementById('risk-score-value');
+  const barEl = document.getElementById('risk-score-bar');
+  const statusPill = document.getElementById('risk-status-pill');
+  const comparisonNote = document.getElementById('risk-comparison-note');
+  const predTimeEl = document.getElementById('risk-prediction-time');
+  const modelNoteEl = document.getElementById('risk-model-note');
+  const eegAgeEl = document.getElementById('risk-eeg-age');
+  const eegTsEl = document.getElementById('risk-eeg-timestamp');
+  const summaryEl = document.getElementById('risk-summary-text');
+  const horizonTag = document.getElementById('risk-horizon-tag');
+  const horizonSub = document.getElementById('risk-horizon-sub');
+
+  if (!sourceBadge || !scoreEl) return;
+
+  // Loading spinner on refresh button
+  refreshIcon.classList.toggle('spin-icon', r.statusState === 'loading');
+
+  // Source badge (Demo vs Live vs Error)
+  if (r.statusState === 'error') {
+    sourceBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill bg-alert-tint text-on-alert-tint font-label text-label-sm';
+    sourceBadge.innerHTML = '<span class="material-symbols-outlined text-[13px]">error</span><span>API ERROR</span>';
+  } else if (r.isDemo) {
+    sourceBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill bg-warn-tint text-on-warn-tint font-label text-label-sm';
+    sourceBadge.innerHTML = '<span class="material-symbols-outlined text-[13px]">science</span><span>DEMO DATA</span>';
+  } else {
+    sourceBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill bg-forest-tint text-on-forest-tint font-label text-label-sm';
+    sourceBadge.innerHTML = '<span class="material-symbols-outlined text-[13px]">cloud_done</span><span>LIVE BACKEND</span>';
+  }
+
+  // Distinguish "Risk elevated" (forecast) from "Seizure detected" (explicit backend detection only)
+  const backendSeizureDetected = !r.isDemo && (r.seizureDetected === true || (!activeSeg.isDemo && activeSeg.status === 'SEIZURE ALERT'));
+  if (backendSeizureDetected) {
+    distinctionPill.textContent = 'Seizure detected';
+    distinctionPill.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill bg-alert-tint text-on-alert-tint border border-alert-crimson/30 font-mono text-[11px]';
+  } else if (r.isDemo) {
+    distinctionPill.textContent = 'Demo preset · Risk elevated ≠ Seizure detected';
+    distinctionPill.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill bg-glass-well border border-glass-border font-mono text-[11px] text-ink-muted';
+  } else {
+    distinctionPill.textContent = 'Risk elevated ≠ Seizure detected';
+    distinctionPill.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill bg-glass-well border border-glass-border font-mono text-[11px] text-ink-muted';
+  }
+
+  // State notice banner (Loading / Offline / Stale Data / API Error)
+  retryBtn.classList.add('hidden');
+  bannerIcon.classList.remove('spin-icon', 'text-forest', 'text-warn-amber', 'text-alert-crimson');
+
+  if (r.statusState === 'loading') {
+    banner.className = 'rounded-card px-3.5 py-2.5 border bg-forest-tint/60 border-forest/30 flex items-center justify-between gap-3';
+    bannerIcon.textContent = 'progress_activity';
+    bannerIcon.classList.add('text-forest', 'spin-icon');
+    bannerMsg.textContent = state.backendConnected
+      ? `Fetching 2-hour risk forecast from ${state.apiBaseUrl}${API_ENDPOINTS.riskForecast}...`
+      : 'Refreshing mock demo forecast...';
+  } else if (r.statusState === 'error') {
+    banner.className = 'rounded-card px-3.5 py-2.5 border bg-alert-tint/80 border-alert-crimson/30 flex items-center justify-between gap-3';
+    bannerIcon.textContent = 'cloud_off';
+    bannerIcon.classList.add('text-alert-crimson');
+    bannerMsg.textContent = `Offline / API error (${r.errorMessage}). Live forecast unavailable — no synthetic values shown.`;
+    retryBtn.classList.remove('hidden');
+  } else if (r.statusState === 'stale') {
+    banner.className = 'rounded-card px-3.5 py-2.5 border bg-warn-tint/80 border-warn-amber/30 flex items-center justify-between gap-3';
+    bannerIcon.textContent = 'update_disabled';
+    bannerIcon.classList.add('text-warn-amber');
+    bannerMsg.textContent = r.isDemo
+      ? 'Demo Stale-Data State: Mock EEG data is older than 5 minutes — 2-hour forecast may be outdated.'
+      : 'Stale EEG Data: Latest EEG sample is older than 5 minutes. Upload or stream fresh EEG to refresh forecast.';
+  } else if (r.statusState === 'offline' || r.isDemo) {
+    banner.className = 'rounded-card px-3.5 py-2.5 border bg-warn-tint/60 border-warn-amber/25 flex items-center justify-between gap-3';
+    bannerIcon.textContent = 'science';
+    bannerIcon.classList.add('text-warn-amber');
+    bannerMsg.textContent = 'Backend offline — displaying clearly labeled demo mock data for the 2-hour forecast.';
+  } else {
+    banner.classList.add('hidden');
+  }
+
+  // Freshness pill
+  const ageText = formatFreshnessAge(r.dataAgeSec);
+  if (r.statusState === 'error') {
+    freshnessPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill bg-alert-tint text-on-alert-tint font-mono text-[11px]';
+    freshnessText.textContent = 'Unavailable';
+  } else if (r.isStale) {
+    freshnessPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill bg-warn-tint text-on-warn-tint font-mono text-[11px]';
+    freshnessText.textContent = `Stale · ${ageText}`;
+  } else {
+    freshnessPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill bg-forest-tint text-on-forest-tint font-mono text-[11px]';
+    freshnessText.textContent = `Fresh · ${ageText}`;
+  }
+
+  // Horizon & summary
+  const horizonHours = r.horizonHours || RISK_FORECAST_CONFIG.defaultHorizonHours;
+  const horizonLabel = `${horizonHours} ${horizonHours === 1 ? 'hour' : 'hours'}`;
+  horizonTag.textContent = horizonLabel;
+  if (horizonSub) horizonSub.textContent = `Next ${horizonLabel}`;
+  summaryEl.textContent = r.summary;
+
+  if (r.statusState === 'error' || r.riskScore === null) {
+    scoreEl.textContent = '—';
+    barEl.style.width = '0%';
+    barEl.className = 'h-full rounded-pill bg-ink-muted/30 transition-all duration-500';
+    statusPill.textContent = 'Unavailable';
+    statusPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill bg-alert-tint text-on-alert-tint font-label text-label-sm';
+    comparisonNote.textContent = 'Unable to retrieve 2-hour forecast from backend.';
+    predTimeEl.textContent = '--:--:--';
+    modelNoteEl.textContent = 'Source: Backend API error';
+    eegAgeEl.textContent = '—';
+    eegTsEl.textContent = 'Last EEG sample: unavailable';
+    return;
+  }
+
+  scoreEl.textContent = `${r.riskScore}%`;
+  barEl.style.width = `${r.riskScore}%`;
+
+  if (r.riskStatus === 'Risk elevated') {
+    barEl.className = 'h-full rounded-pill bg-warn-amber transition-all duration-500';
+    statusPill.textContent = 'Risk elevated';
+    statusPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill bg-warn-tint text-on-warn-tint font-label text-label-sm';
+    comparisonNote.textContent = backendSeizureDetected
+      ? 'Seizure detected explicitly reported by backend; 2-hour forecast shows Risk elevated.'
+      : 'Forecast that a seizure may occur within the next 2 hours; not a confirmed seizure.';
+  } else if (r.riskStatus === 'Moderate risk') {
+    barEl.className = 'h-full rounded-pill bg-warn-amber/80 transition-all duration-500';
+    statusPill.textContent = 'Moderate risk';
+    statusPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill bg-warn-tint text-on-warn-tint font-label text-label-sm';
+    comparisonNote.textContent = 'Moderate 2-hour forecast — not a confirmed seizure or medical diagnosis.';
+  } else {
+    barEl.className = 'h-full rounded-pill bg-forest transition-all duration-500';
+    statusPill.textContent = 'Low risk';
+    statusPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill bg-forest-tint text-on-forest-tint font-label text-label-sm';
+    comparisonNote.textContent = 'Low 2-hour forecast — not a clinical guarantee.';
+  }
+
+  predTimeEl.textContent = formatLocalTimestamp(r.predictionTimestamp);
+  modelNoteEl.textContent = `Source: ${r.modelLabel}`;
+  eegAgeEl.textContent = r.isStale ? `Stale (${ageText})` : ageText;
+  eegTsEl.textContent = `Last EEG sample: ${formatLocalTimestamp(r.eegTimestamp)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1611,11 +2022,13 @@ function initDropzoneAndEvents() {
 
 function initApp() {
   document.getElementById('upload-endpoint-preview').textContent = `${state.apiBaseUrl}${API_ENDPOINTS.analyze}`;
+  applyDemoRiskForecast();
   initDropzoneAndEvents();
   renderAll();
   replayPeakAnimations();
   requestAnimationFrame(playbackLoop);
   checkBackendHealth(false);
+  setInterval(tickRiskFreshness, 15000);
 }
 
 document.addEventListener('DOMContentLoaded', initApp);
