@@ -1,13 +1,22 @@
 # NeuroMitra
 AI-powered EEG analysis and neurological disorder detection platform.
 
-## Run the frontend
+## Frontend Setup
 
 ### Requirements
 - Python 3.10 or later
 
-### Setup
-Install the project dependencies:
+### Installation
+Install the dependencies:
 
-```bash
-pip install -r requirements.txt
+    python -m pip install -r requirements.txt
+
+### Run the Application
+
+Start the Streamlit frontend:
+
+    python -m streamlit run app.py
+
+Open your browser at:
+
+    http://localhost:8501
