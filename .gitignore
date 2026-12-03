@@ -1,7 +1,7 @@
-.venv/
-.venv-test/
+.env
+.env.*
+!.env.example
 venv/
 __pycache__/
-*.py[cod]
-.streamlit/secrets.toml
-.DS_Store
+*.pyc
+*.pkl
