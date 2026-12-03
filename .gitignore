@@ -1,0 +1,37 @@
+# Dependencies & package artifacts
+node_modules/
+package-lock.json
+pnpm-lock.yaml
+
+# Build outputs
+dist/
+build/
+out/
+
+# Environment variables & secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+credentials.json
+secrets.json
+
+# Python / backend environments (if placed locally during testing)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Large EEG recording files & logs
+*.edf
+*.npy
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

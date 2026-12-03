@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeuroMitra — Unified Command Center</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'stone-canvas': '#DDD5CA',
+            'stone-warm': '#EAE3D9',
+            'glass-shell': '#ECE6DD',
+            'glass-card': '#F4F0EA',
+            'glass-well': '#E5DED4',
+            'glass-border': '#FFFFFF',
+            'espresso': '#1F1B18',
+            'on-espresso': '#FFFFFF',
+            'forest': '#0D5C4B',
+            'on-forest': '#FFFFFF',
+            'forest-tint': '#D5EBE4',
+            'on-forest-tint': '#0A473A',
+            'ink': '#1F1B18',
+            'ink-muted': '#575049',
+            'alert-crimson': '#B91C1C',
+            'alert-tint': '#FEE2E2',
+            'on-alert-tint': '#991B1B',
+            'warn-amber': '#B45309',
+            'warn-tint': '#FEF3C7',
+            'on-warn-tint': '#92400E',
+          },
+          fontFamily: {
+            'headline': ['"Outfit"', 'sans-serif'],
+            'title': ['"Work Sans"', 'sans-serif'],
+            'body': ['"Work Sans"', 'sans-serif'],
+            'label': ['"Work Sans"', 'sans-serif'],
+            'mono': ['"Red Hat Mono"', 'monospace'],
+          },
+          fontSize: {
+            'display-md': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+            'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '700' }],
+            'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+            'title-sm': ['15px', { lineHeight: '20px', fontWeight: '600' }],
+            'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+            'body-sm': ['12px', { lineHeight: '17px', fontWeight: '400' }],
+            'label-lg': ['13px', { lineHeight: '18px', fontWeight: '600' }],
+            'label-sm': ['11px', { lineHeight: '14px', fontWeight: '600' }],
+            'mono-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+            'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+          },
+          borderRadius: {
+            'shell': '28px',
+            'card': '20px',
+            'pill': '9999px',
+          }
+        }
+      }
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&amp;family=Work+Sans:wght@400;500;600&amp;family=Red+Hat+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="warm-backdrop text-ink font-body antialiased">
+  <div class="min-h-screen flex flex-col justify-between p-3 sm:p-6 max-w-[1320px] mx-auto gap-4 sm:gap-5 pb-20 sm:pb-6">
+
+    <!-- Floating Top Pill Bar -->
+    <header class="frosted-panel rounded-card sm:rounded-pill px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-pill bg-glass-card border border-glass-border flex items-center justify-center text-ink font-headline text-headline-md shadow-sm shrink-0">
+          N
+        </div>
+        <div class="min-w-0">
+          <p data-design-text-token="label-sm" class="font-headline text-label-sm tracking-wider uppercase text-ink">NEUROMITRA</p>
+          <p id="header-subtitle" data-design-text-token="body-sm" class="font-body text-body-sm text-ink-muted truncate max-w-[160px] sm:max-w-[220px]">CHB-MIT · chb01</p>
+        </div>
+      </div>
+
+      <!-- Center Command Bar -->
+      <div class="hidden md:flex flex-1 max-w-md items-center gap-2.5 px-4 py-2 rounded-pill bg-glass-card border border-glass-border">
+        <span class="w-5 h-5 rounded-pill bg-forest text-on-forest flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[13px]">neurology</span>
+        </span>
+        <span id="command-prompt-text" data-design-text-token="body-md" class="font-body text-body-md text-ink flex-1 truncate">
+          Inspecting Segment #02 · Ictal Onset (Compact CNN)
+        </span>
+        <button type="button" onclick="cycleSegment()" title="Cycle EEG segment" aria-label="Cycle EEG segment" class="text-ink-muted hover:text-ink transition-colors">
+          <span class="material-symbols-outlined text-[18px]">search</span>
+        </button>
+      </div>
+
+      <!-- Header Actions: API Status, Model Selector, Notifications -->
+      <div class="flex items-center gap-2 ml-auto sm:ml-0">
+        <button id="btn-api-status" type="button" onclick="openApiModal()" title="Configure FastAPI Backend Connection" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-pill bg-glass-card border border-glass-border text-ink font-label text-label-sm hover:bg-stone-warm transition-colors">
+          <span id="api-status-dot" class="w-2 h-2 rounded-pill bg-warn-amber shrink-0"></span>
+          <span id="api-status-label" class="hidden sm:inline">Demo Mode</span>
+        </button>
+
+        <button id="btn-model-cycle" type="button" onclick="toggleModel()" title="Switch AI Detection Model" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-pill bg-glass-card border border-glass-border text-ink font-label text-label-sm hover:bg-stone-warm transition-colors">
+          <span class="material-symbols-outlined text-[16px]">tune</span>
+          <span id="model-pill-label" data-design-text-token="label-sm">Compact CNN</span>
+        </button>
+
+        <button id="btn-notifications" type="button" onclick="toggleLogView(true)" aria-label="Open caregiver alert log" title="Caregiver Alert Log" class="relative w-10 h-10 rounded-pill bg-glass-card border border-glass-border flex items-center justify-center text-ink hover:bg-stone-warm transition-colors shrink-0">
+          <span class="material-symbols-outlined text-[20px]">notifications</span>
+          <span id="alert-badge-count" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-pill bg-alert-crimson text-on-espresso font-mono text-[10px] font-bold flex items-center justify-center">1</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Stage: Floating Left Vertical Pill Dock + Frosted Command Center Shell -->
+    <div class="flex-1 flex items-start gap-4">
+
+      <!-- Desktop Vertical Pill Dock -->
+      <nav aria-label="Primary workspace views" class="frosted-panel rounded-pill p-2 hidden sm:flex flex-col items-center gap-2 mt-8 shrink-0 sticky top-6">
+        <button id="dock-overview" type="button" onclick="navigateTo('overview')" title="Command Center Overview" aria-label="Monitor overview" class="w-11 h-11 rounded-pill dock-btn-active flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[20px]">grid_view</span>
+        </button>
+        <button id="dock-upload" type="button" onclick="navigateTo('upload')" title="Upload EEG Recording" aria-label="Upload EEG recording" class="w-11 h-11 rounded-pill text-ink-muted hover:text-ink hover:bg-glass-card flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[20px]">upload_file</span>
+        </button>
+        <button id="dock-waveform" type="button" onclick="navigateTo('waveform')" title="Toggle EEG Waveform Playback" aria-label="Toggle EEG waveform replay" class="w-11 h-11 rounded-pill text-ink-muted hover:text-ink hover:bg-glass-card flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[20px]">show_chart</span>
+        </button>
+        <button id="dock-model" type="button" onclick="toggleModel()" title="Switch Detection Model" aria-label="Switch detection model" class="w-11 h-11 rounded-pill text-ink-muted hover:text-ink hover:bg-glass-card flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[20px]">bar_chart</span>
+        </button>
+        <button id="dock-log" type="button" onclick="navigateTo('log')" title="Caregiver Alert Log &amp; Human Review" aria-label="Caregiver alert log" class="w-11 h-11 rounded-pill text-ink-muted hover:text-ink hover:bg-glass-card flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[20px]">medical_services</span>
+        </button>
+      </nav>
+
+      <!-- Main Frosted Glass Container -->
+      <main id="command-center-top" class="flex-1 min-w-0 frosted-panel rounded-shell p-4 sm:p-6 flex flex-col gap-5">
+
+        <!-- Title + Data Mode Badge + Segment Presets / Recording Segments -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 data-design-text-token="display-md" class="font-headline text-headline-lg sm:text-display-md text-ink">Command Center</h1>
+              <span id="data-source-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-pill bg-warn-tint text-on-warn-tint font-label text-label-sm">
+                <span class="material-symbols-outlined text-[13px]">science</span>
+                <span>DEMO DATA</span>
+              </span>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-ink-muted mt-0.5">
+              EEG seizure detection, signal-quality screening, and caregiver alerts.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Segment Selector (Demo presets or Backend segments) -->
+            <div id="segment-selector-group" class="inline-flex flex-wrap items-center p-1 rounded-pill bg-glass-well border border-glass-border" role="group" aria-label="EEG Segment Presets">
+              <button id="seg-btn-normal" type="button" onclick="selectDemoSegment('normal')" class="px-3.5 sm:px-4 py-1.5 rounded-pill font-label text-label-lg text-ink-muted hover:text-ink transition-colors">
+                <span>Normal</span>
+              </button>
+              <button id="seg-btn-seizure" type="button" onclick="selectDemoSegment('seizure')" class="px-3.5 sm:px-4 py-1.5 rounded-pill font-label text-label-lg bg-espresso text-on-espresso transition-colors">
+                <span>Seizure</span>
+              </button>
+              <button id="seg-btn-uncertain" type="button" onclick="selectDemoSegment('uncertain')" class="px-3.5 sm:px-4 py-1.5 rounded-pill font-label text-label-lg text-ink-muted hover:text-ink transition-colors">
+                <span>Uncertain</span>
+              </button>
+            </div>
+
+            <button id="btn-back-to-demo" type="button" onclick="switchToDemoMode()" class="hidden inline-flex items-center gap-1 px-3 py-2 rounded-pill bg-glass-card border border-glass-border text-ink-muted hover:text-ink font-label text-label-sm transition-colors">
+              <span class="material-symbols-outlined text-[15px]">restart_alt</span>
+              <span>Demo Presets</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline Loading / Error / Info Banner -->
+        <div id="status-banner" class="hidden rounded-card px-4 py-3 border flex items-start justify-between gap-3" role="alert">
+          <div class="flex items-start gap-2.5 min-w-0">
+            <span id="status-banner-icon" class="material-symbols-outlined text-[20px] shrink-0 mt-0.5">info</span>
+            <div class="min-w-0">
+              <p id="status-banner-title" class="font-title text-title-sm text-ink"></p>
+              <p id="status-banner-message" class="font-body text-body-sm text-ink-muted mt-0.5"></p>
+            </div>
+          </div>
+          <button type="button" onclick="hideStatusBanner()" aria-label="Dismiss banner" class="text-ink-muted hover:text-ink shrink-0">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        </div>
+
+        <!-- 2-Column Bento Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+          <!-- Left Hero Card: Live Classification + Actions + Multi-Channel EEG Replay -->
+          <section id="waveform-section" class="lg:col-span-6 frosted-card rounded-card p-4 sm:p-5 flex flex-col justify-between gap-4">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-ink-muted">Segment classification</p>
+                  <span id="hero-source-tag" class="px-2 py-0.5 rounded-pill bg-glass-well border border-glass-border font-mono text-[10px] text-ink-muted">Demo Preset</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5 mt-1">
+                  <span id="hero-status-text" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-alert-crimson">SEIZURE ALERT</span>
+                  <span id="hero-confidence-pill" data-design-text-token="label-sm" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill bg-alert-tint text-on-alert-tint font-label text-label-sm tabular-nums">
+                    96.4% conf
+                  </span>
+                </div>
+                <p id="hero-desc" data-design-text-token="body-sm" class="font-body text-body-sm text-ink-muted mt-1.5">
+                  Rhythmic 3 Hz spike-wave burst detected across Fp1-F7 and T7-P7.
+                </p>
+              </div>
+              <span id="hero-sample-rate" data-design-text-token="mono-sm" class="px-2.5 py-1 rounded-pill bg-glass-well text-ink font-mono text-mono-sm border border-glass-border shrink-0">
+                256 Hz
+              </span>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button id="hero-primary-btn" type="button" onclick="triggerCaregiverAction()" class="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-pill bg-espresso text-on-espresso font-label text-label-lg hover:opacity-90 transition-opacity">
+                <span id="hero-primary-label" data-design-text-token="label-lg">Notify Caregiver</span>
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">north_east</span>
+              </button>
+              <button id="hero-review-btn" type="button" onclick="requestHumanReview()" class="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-pill bg-glass-well border border-glass-border text-ink font-label text-label-lg hover:bg-stone-warm transition-colors">
+                <span data-design-text-token="label-lg">Request Review</span>
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+              </button>
+              <button type="button" onclick="toggleLogView(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-pill bg-glass-card border border-glass-border text-ink-muted hover:text-ink font-label text-label-sm transition-colors">
+                <span class="material-symbols-outlined text-[15px]">history</span>
+                <span>Alert Log (<span id="inline-log-count">1</span>)</span>
+              </button>
+            </div>
+
+            <!-- EEG Waveform Visualization & Playback Controls -->
+            <div class="rounded-card bg-stone-warm/70 border border-glass-border p-3 flex flex-col gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span id="eeg-channel-summary" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink-muted">4-Ch Scalp EEG · Fp1-F7 → P7-O1</span>
+                <div class="flex items-center gap-1.5">
+                  <span id="playhead-time" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink tabular-nums mr-1">04.2s / 10.0s</span>
+                  <button id="btn-speed" type="button" onclick="cyclePlaybackSpeed()" title="Cycle playback speed" class="px-2 h-7 rounded-pill bg-glass-card border border-glass-border font-mono text-[11px] text-ink hover:bg-stone-warm transition-colors">
+                    1×
+                  </button>
+                  <button type="button" onclick="restartPlayback()" title="Restart playback" aria-label="Restart EEG playback" class="w-7 h-7 rounded-pill bg-glass-card border border-glass-border flex items-center justify-center text-ink hover:bg-stone-warm transition-colors">
+                    <span class="material-symbols-outlined text-[16px]">replay</span>
+                  </button>
+                  <button id="btn-play-toggle" type="button" onclick="togglePlay()" title="Play or pause EEG replay" aria-label="Play or pause EEG replay" class="w-7 h-7 rounded-pill bg-espresso text-on-espresso flex items-center justify-center hover:opacity-90 transition-opacity">
+                    <span id="play-icon" class="material-symbols-outlined text-[16px]">pause</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Canvas Container with Hover Inspection Tooltip -->
+              <div class="relative w-full">
+                <canvas id="eeg-canvas" class="w-full h-[170px] block rounded cursor-crosshair"></canvas>
+                <div id="eeg-hover-tooltip" class="hidden pointer-events-none absolute top-1.5 right-1.5 px-2 py-1 rounded-pill bg-espresso/90 text-on-espresso font-mono text-[11px] shadow-sm"></div>
+              </div>
+
+              <input id="eeg-scrubber" type="range" min="0" max="10" step="0.05" value="4.2" aria-label="EEG timeline scrubber" oninput="scrubTo(this.value)" class="eeg-scrubber w-full">
+            </div>
+
+            <!-- Hero Footer Strip -->
+            <div class="grid grid-cols-3 gap-3 pt-2 border-t border-ink/10">
+              <div>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-ink-muted">Signal Gate</p>
+                <p id="mini-gate" data-design-text-token="title-sm" class="font-mono text-title-sm text-ink tabular-nums mt-0.5">93.0% Pass</p>
+              </div>
+              <div>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-ink-muted">Active Model</p>
+                <button type="button" onclick="toggleModel()" title="Click to switch model" class="font-title text-title-sm text-ink hover:text-forest transition-colors mt-0.5 text-left flex items-center gap-1">
+                  <span id="mini-model">Compact CNN</span>
+                  <span class="material-symbols-outlined text-[14px] text-ink-muted">swap_horiz</span>
+                </button>
+              </div>
+              <div>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-ink-muted">Window</p>
+                <p id="mini-window" data-design-text-token="title-sm" class="font-mono text-title-sm text-ink tabular-nums mt-0.5">00:10–00:20s</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Right Column: Animated Glowing Peak-Chart Cards + Supporting Metrics -->
+          <section class="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
+
+            <!-- Peak Card 1: Cobalt Blue Glow (Seizure Sensitivity) -->
+            <article onclick="replayPeakAnimations()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')replayPeakAnimations()" aria-label="Seizure Sensitivity peak chart, click to replay" class="peak-card-blue rounded-card p-4 flex flex-col justify-between text-on-espresso cursor-pointer select-none">
+              <div class="flex items-center justify-between gap-2">
+                <span id="peak-blue-tag" data-design-text-token="body-sm" class="font-body text-body-sm text-on-espresso/80">Holdout test</span>
+                <span id="peak-model-badge" data-design-text-token="label-sm" class="px-2.5 py-0.5 rounded-pill bg-on-espresso/15 border border-on-espresso/30 font-label text-label-sm text-on-espresso">
+                  Compact CNN
+                </span>
+              </div>
+
+              <svg viewBox="0 0 260 95" class="w-full h-24 overflow-visible my-1" aria-hidden="true">
+                <defs>
+                  <linearGradient id="blueArea" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.40"></stop>
+                    <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"></stop>
+                  </linearGradient>
+                </defs>
+                <path d="M 8 82 C 55 80, 82 68, 112 24 C 122 10, 134 10, 144 27 C 168 66, 205 78, 252 80 L 252 92 L 8 92 Z" fill="url(#blueArea)"></path>
+                <path id="path-blue" class="peak-path" d="M 8 82 C 55 80, 82 68, 112 24 C 122 10, 134 10, 144 27 C 168 66, 205 78, 252 80" fill="none" stroke="#60A5FA" stroke-width="2.5" stroke-linecap="round"></path>
+                <circle id="dot-blue-halo" class="peak-dot" cx="128" cy="14" r="8" fill="#3B82F6" fill-opacity="0.35" style="transform-box: fill-box; transform-origin: center;"></circle>
+                <circle id="dot-blue" class="peak-dot" cx="128" cy="14" r="4" fill="#EFF6FF" stroke="#60A5FA" stroke-width="2" style="transform-box: fill-box; transform-origin: center;"></circle>
+              </svg>
+
+              <div class="text-center">
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-espresso/80">Seizure sensitivity</p>
+                <p id="metric-sensitivity" data-design-text-token="mono-lg" class="font-mono text-mono-lg text-on-espresso tabular-nums mt-0.5">96.4%</p>
+                <p id="metric-sensitivity-sub" data-design-text-token="label-sm" class="font-label text-label-sm text-on-espresso/80 mt-0.5">+4.6% vs Random Forest</p>
+              </div>
+            </article>
+
+            <!-- Peak Card 2: Emerald Teal Glow (Clean Signal Pass Rate) -->
+            <article onclick="replayPeakAnimations()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')replayPeakAnimations()" aria-label="Clean signal pass rate peak chart, click to replay" class="peak-card-emerald rounded-card p-4 flex flex-col justify-between text-on-espresso cursor-pointer select-none">
+              <div class="flex items-center justify-between gap-2">
+                <span data-design-text-token="body-sm" class="inline-flex items-center gap-1.5 font-body text-body-sm text-on-espresso/85">
+                  <span class="w-2 h-2 rounded-pill bg-forest-tint"></span>
+                  Live gate
+                </span>
+                <span id="metric-sample-badge" data-design-text-token="label-sm" class="px-2.5 py-0.5 rounded-pill bg-on-espresso/15 border border-on-espresso/30 font-label text-label-sm text-on-espresso">
+                  256 Hz EEG
+                </span>
+              </div>
+
+              <svg viewBox="0 0 260 95" class="w-full h-24 overflow-visible my-1" aria-hidden="true">
+                <defs>
+                  <linearGradient id="emeraldArea" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#10B981" stop-opacity="0.40"></stop>
+                    <stop offset="100%" stop-color="#10B981" stop-opacity="0"></stop>
+                  </linearGradient>
+                </defs>
+                <path d="M 8 82 C 50 79, 90 68, 125 54 C 160 40, 182 34, 208 16 C 224 6, 236 14, 252 34 L 252 92 L 8 92 Z" fill="url(#emeraldArea)"></path>
+                <path id="path-emerald" class="peak-path" d="M 8 82 C 50 79, 90 68, 125 54 C 160 40, 182 34, 208 16 C 224 6, 236 14, 252 34" fill="none" stroke="#34D399" stroke-width="2.5" stroke-linecap="round"></path>
+                <circle id="dot-emerald-halo" class="peak-dot" cx="220" cy="11" r="8" fill="#10B981" fill-opacity="0.35" style="transform-box: fill-box; transform-origin: center;"></circle>
+                <circle id="dot-emerald" class="peak-dot" cx="220" cy="11" r="4" fill="#ECFDF5" stroke="#34D399" stroke-width="2" style="transform-box: fill-box; transform-origin: center;"></circle>
+              </svg>
+
+              <div class="text-center">
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-espresso/80">Clean signal pass rate</p>
+                <p id="metric-pass" data-design-text-token="mono-lg" class="font-mono text-mono-lg text-on-espresso tabular-nums mt-0.5">95.8%</p>
+                <p id="metric-far-sub" data-design-text-token="label-sm" class="font-label text-label-sm text-on-espresso/80 mt-0.5">0.3 false alarms / hr</p>
+              </div>
+            </article>
+
+            <!-- Supporting Frosted Card 3: Detection Delay -->
+            <article class="frosted-card rounded-card p-5 flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <span data-design-text-token="title-sm" class="font-title text-title-sm text-ink">Detection delay</span>
+                <span class="w-9 h-9 rounded-pill bg-glass-well border border-glass-border flex items-center justify-center text-ink" aria-hidden="true">
+                  <span class="material-symbols-outlined text-[18px]">timer</span>
+                </span>
+              </div>
+              <div>
+                <p id="metric-delay" data-design-text-token="mono-lg" class="font-mono text-mono-lg text-ink tabular-nums">1.8 s</p>
+                <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                  <span id="metric-delay-pill" data-design-text-token="label-sm" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-pill bg-forest-tint text-on-forest-tint font-label text-label-sm tabular-nums">
+                    ↗ 1.6s faster
+                  </span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-ink-muted">from onset</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Supporting Frosted Card 4: Signal-Quality Gated -->
+            <article class="frosted-card rounded-card p-5 flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <span data-design-text-token="title-sm" class="font-title text-title-sm text-ink">Uncertain gated</span>
+                <span class="w-9 h-9 rounded-pill bg-glass-well border border-glass-border flex items-center justify-center text-ink" aria-hidden="true">
+                  <span class="material-symbols-outlined text-[18px]">checklist</span>
+                </span>
+              </div>
+              <div>
+                <p id="metric-uncertain" data-design-text-token="mono-lg" class="font-mono text-mono-lg text-ink tabular-nums">4.2%</p>
+                <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                  <span id="metric-uncertain-pill" data-design-text-token="label-sm" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-pill bg-warn-tint text-on-warn-tint font-label text-label-sm">
+                    Human review
+                  </span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-ink-muted">noisy segments</span>
+                </div>
+              </div>
+            </article>
+
+          </section>
+        </div>
+
+        <!-- EEG Recording File Upload & Backend Inference Card -->
+        <section id="upload-section" class="frosted-card rounded-card p-4 sm:p-5 flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-ink">Upload EEG Recording</h2>
+              <p class="font-body text-body-sm text-ink-muted">Send a scalp EEG recording to the FastAPI backend for signal-quality gating and seizure classification.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-pill bg-glass-well border border-glass-border font-mono text-[11px] text-ink-muted">.edf · .csv · .npy · .json</span>
+              <button type="button" onclick="checkBackendHealth(true)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-glass-card border border-glass-border font-label text-label-sm text-ink hover:bg-stone-warm transition-colors">
+                <span class="material-symbols-outlined text-[14px]">refresh</span>
+                <span>Check API</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <!-- Dropzone -->
+            <div id="eeg-dropzone" class="lg:col-span-7 rounded-card border-2 border-dashed border-ink/20 bg-stone-warm/50 p-4 flex flex-col sm:flex-row items-center justify-between gap-3 transition-colors">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-pill bg-glass-card border border-glass-border flex items-center justify-center text-forest shrink-0">
+                  <span class="material-symbols-outlined text-[22px]">upload_file</span>
+                </div>
+                <div class="min-w-0">
+                  <p id="dropzone-filename" class="font-title text-title-sm text-ink truncate">Drag &amp; drop an EEG recording here</p>
+                  <p id="dropzone-meta" class="font-body text-body-sm text-ink-muted">Supports CHB-MIT .edf, multi-channel .csv, .npy, or .json</p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <input id="eeg-file-input" type="file" accept=".edf,.csv,.npy,.json,.txt" class="hidden">
+                <button type="button" onclick="document.getElementById('eeg-file-input').click()" class="px-4 py-2 rounded-pill bg-glass-card border border-glass-border font-label text-label-sm text-ink hover:bg-stone-warm transition-colors">
+                  Browse File
+                </button>
+                <button id="btn-clear-file" type="button" onclick="clearSelectedFile()" class="hidden w-8 h-8 rounded-pill bg-glass-well border border-glass-border flex items-center justify-center text-ink-muted hover:text-ink" aria-label="Clear selected file">
+                  <span class="material-symbols-outlined text-[16px]">close</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Upload Parameters + Submit -->
+            <div class="lg:col-span-5 flex flex-col sm:flex-row lg:flex-col justify-between gap-3">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="patient-id-input" class="block font-label text-label-sm text-ink-muted mb-1">Patient / Session ID</label>
+                  <input id="patient-id-input" type="text" value="chb01" placeholder="e.g. chb01" class="w-full rounded-pill bg-glass-card border border-glass-border px-3.5 py-1.5 font-mono text-mono-sm text-ink focus:border-forest focus:ring-0">
+                </div>
+                <div>
+                  <label for="upload-model-select" class="block font-label text-label-sm text-ink-muted mb-1">Detection Model</label>
+                  <select id="upload-model-select" onchange="setModel(this.value)" class="w-full rounded-pill bg-glass-card border border-glass-border px-3.5 py-1.5 font-label text-label-sm text-ink focus:border-forest focus:ring-0">
+                    <option value="cnn">Compact CNN</option>
+                    <option value="rf">Random Forest</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-3">
+                <span id="upload-backend-hint" class="font-body text-body-sm text-ink-muted truncate">
+                  Target: <code class="font-mono text-[11px]" id="upload-endpoint-preview">http://localhost:8000/api/analyze</code>
+                </span>
+                <button id="btn-analyze-file" type="button" onclick="uploadAndAnalyze()" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-pill bg-espresso text-on-espresso font-label text-label-lg hover:opacity-90 disabled:opacity-50 transition-opacity shrink-0">
+                  <span id="analyze-btn-icon" class="material-symbols-outlined text-[17px]">play_circle</span>
+                  <span id="analyze-btn-label">Analyze EEG</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Collapsible Caregiver Alert Log & Human Review Queue -->
+        <section id="alert-log-drawer" class="hidden frosted-card rounded-card p-4 sm:p-5 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-ink">Caregiver Alert Log &amp; Human Review</h2>
+              <p class="font-body text-body-sm text-ink-muted">Track dispatched caregiver alerts and confirm or dismiss uncertain/seizure predictions.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex items-center p-1 rounded-pill bg-glass-well border border-glass-border" role="group" aria-label="Filter alert log">
+                <button type="button" data-log-filter="all" onclick="setLogFilter('all')" class="log-filter-btn px-3 py-1 rounded-pill font-label text-label-sm bg-espresso text-on-espresso">All</button>
+                <button type="button" data-log-filter="seizure" onclick="setLogFilter('seizure')" class="log-filter-btn px-3 py-1 rounded-pill font-label text-label-sm text-ink-muted hover:text-ink">Seizure</button>
+                <button type="button" data-log-filter="pending" onclick="setLogFilter('pending')" class="log-filter-btn px-3 py-1 rounded-pill font-label text-label-sm text-ink-muted hover:text-ink">Needs Review</button>
+              </div>
+              <button type="button" onclick="exportAlertLogCsv()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-pill bg-glass-well border border-glass-border font-label text-label-sm text-ink hover:bg-stone-warm transition-colors">
+                <span class="material-symbols-outlined text-[15px]">download</span>
+                <span>CSV</span>
+              </button>
+              <button type="button" onclick="toggleLogView(false)" class="px-3 py-1.5 rounded-pill text-ink-muted hover:text-ink font-label text-label-sm">Close</button>
+            </div>
+          </div>
+
+          <!-- Inline Human Review Note Bar (shown when adding a review note) -->
+          <div id="review-note-bar" class="hidden rounded-card bg-stone-warm/80 border border-glass-border p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <span id="review-note-target" class="font-label text-label-sm text-ink shrink-0">Reviewing alert:</span>
+            <input id="review-note-input" type="text" placeholder="Add clinician/caregiver note (e.g. Verified rhythmic spike-wave or electrode motion artifact)..." class="flex-1 rounded-pill bg-glass-card border border-glass-border px-3.5 py-1.5 font-body text-body-sm text-ink focus:border-forest focus:ring-0">
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="submitPendingReviewNote()" class="px-4 py-1.5 rounded-pill bg-forest text-on-forest font-label text-label-sm hover:opacity-90">Save Review</button>
+              <button type="button" onclick="cancelReviewNote()" class="px-3 py-1.5 rounded-pill bg-glass-card border border-glass-border font-label text-label-sm text-ink-muted hover:text-ink">Cancel</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[680px]">
+              <thead>
+                <tr class="border-b border-ink/10">
+                  <th class="py-2 pr-4 font-label text-label-sm text-ink-muted">Time</th>
+                  <th class="py-2 pr-4 font-label text-label-sm text-ink-muted">Segment / Source</th>
+                  <th class="py-2 pr-4 font-label text-label-sm text-ink-muted">Model</th>
+                  <th class="py-2 pr-4 font-label text-label-sm text-ink-muted">Status</th>
+                  <th class="py-2 pr-4 font-label text-label-sm text-ink-muted">Action &amp; Review</th>
+                  <th class="py-2 font-label text-label-sm text-ink-muted text-right">Human Review</th>
+                </tr>
+              </thead>
+              <tbody id="alert-log-body" class="divide-y divide-ink/10"></tbody>
+            </table>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Pill Navigation (visible < sm) -->
+    <nav aria-label="Mobile workspace actions" class="sm:hidden fixed bottom-3 left-3 right-3 z-40 frosted-panel rounded-pill px-3 py-2 flex items-center justify-around shadow-lg">
+      <button type="button" onclick="navigateTo('overview')" aria-label="Overview" class="w-10 h-10 rounded-pill flex items-center justify-center text-ink">
+        <span class="material-symbols-outlined text-[20px]">grid_view</span>
+      </button>
+      <button type="button" onclick="navigateTo('upload')" aria-label="Upload EEG" class="w-10 h-10 rounded-pill flex items-center justify-center text-ink">
+        <span class="material-symbols-outlined text-[20px]">upload_file</span>
+      </button>
+      <button type="button" onclick="navigateTo('waveform')" aria-label="Play or pause EEG" class="w-10 h-10 rounded-pill bg-espresso text-on-espresso flex items-center justify-center">
+        <span id="mobile-play-icon" class="material-symbols-outlined text-[20px]">pause</span>
+      </button>
+      <button type="button" onclick="toggleModel()" aria-label="Switch model" class="w-10 h-10 rounded-pill flex items-center justify-center text-ink">
+        <span class="material-symbols-outlined text-[20px]">tune</span>
+      </button>
+      <button type="button" onclick="navigateTo('log')" aria-label="Caregiver log" class="w-10 h-10 rounded-pill flex items-center justify-center text-ink">
+        <span class="material-symbols-outlined text-[20px]">medical_services</span>
+      </button>
+    </nav>
+
+    <!-- Non-Diagnostic Footer -->
+    <footer class="px-2 sm:px-4 flex flex-wrap items-center justify-between gap-2 text-ink">
+      <p data-design-text-token="body-sm" class="font-body text-body-sm">
+        Monitoring support only — NeuroMitra helps caregivers respond sooner and does not diagnose epilepsy.
+      </p>
+      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">Team TechNova · CHB-MIT Prototype</span>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div id="caregiver-toast" role="status" aria-live="polite" class="hidden fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-50 max-w-sm frosted-card rounded-card p-4 shadow-xl flex items-start gap-3">
+      <span id="toast-icon" class="material-symbols-outlined text-[20px] text-forest mt-0.5">notifications_active</span>
+      <div class="flex-1 min-w-0">
+        <p id="toast-title" data-design-text-token="title-sm" class="font-title text-title-sm text-ink">Caregiver Alert Sent</p>
+        <p id="toast-body" data-design-text-token="body-sm" class="font-body text-body-sm text-ink-muted">Notification logged.</p>
+      </div>
+      <button type="button" onclick="hideToast()" aria-label="Dismiss" class="text-ink-muted hover:text-ink">
+        <span class="material-symbols-outlined text-[18px]">close</span>
+      </button>
+    </div>
+
+    <!-- FastAPI Backend Connection Modal -->
+    <div id="api-settings-modal" class="hidden fixed inset-0 z-50 bg-espresso/35 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="api-modal-title">
+      <div class="frosted-panel rounded-shell p-5 sm:p-6 max-w-lg w-full flex flex-col gap-4 shadow-2xl">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h2 id="api-modal-title" class="font-headline text-headline-md text-ink">FastAPI Backend Connection</h2>
+            <p class="font-body text-body-sm text-ink-muted">Connect NeuroMitra to your teammates' Python FastAPI server.</p>
+          </div>
+          <button type="button" onclick="closeApiModal()" aria-label="Close modal" class="w-8 h-8 rounded-pill bg-glass-card border border-glass-border flex items-center justify-center text-ink">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        </div>
+
+        <div>
+          <label for="api-base-url-input" class="block font-label text-label-sm text-ink-muted mb-1">Backend Base URL</label>
+          <div class="flex gap-2">
+            <input id="api-base-url-input" type="url" value="http://localhost:8000" placeholder="http://localhost:8000" class="flex-1 rounded-pill bg-glass-card border border-glass-border px-4 py-2 font-mono text-mono-sm text-ink focus:border-forest focus:ring-0">
+            <button type="button" onclick="saveAndTestApiUrl()" class="px-4 py-2 rounded-pill bg-espresso text-on-espresso font-label text-label-sm hover:opacity-90 shrink-0">
+              Test &amp; Save
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-card bg-glass-card border border-glass-border p-3.5 flex flex-col gap-1.5">
+          <p class="font-label text-label-sm text-ink">Expected REST Endpoints</p>
+          <ul class="font-mono text-[11px] text-ink-muted space-y-1">
+            <li><span class="text-forest font-bold">GET</span> /api/health — Backend status &amp; available models</li>
+            <li><span class="text-forest font-bold">POST</span> /api/analyze — Upload EEG file + return signals &amp; prediction</li>
+            <li><span class="text-forest font-bold">POST</span> /api/predict — Switch model on uploaded recording</li>
+            <li><span class="text-forest font-bold">GET / POST</span> /api/alerts — Fetch &amp; dispatch caregiver alerts</li>
+            <li><span class="text-forest font-bold">PATCH</span> /api/alerts/{id}/review — Submit human review</li>
+          </ul>
+        </div>
+
+        <div class="flex items-center justify-between text-body-sm">
+          <span id="modal-connection-detail" class="font-body text-body-sm text-ink-muted">Status: Checking...</span>
+          <button type="button" onclick="closeApiModal()" class="px-4 py-1.5 rounded-pill bg-glass-well border border-glass-border font-label text-label-sm text-ink">Done</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script defer src="app.js"></script>
+</body>
+</html>
