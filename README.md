@@ -1,22 +1,41 @@
 # NeuroMitra
-AI-powered EEG analysis and neurological disorder detection platform.
 
-## Frontend Setup
+NeuroMitra is an AI-powered platform for analyzing EEG data and helping detect neurological disorders.
 
-### Requirements
-- Python 3.10 or later
+## What you need
 
-### Installation
-Install the dependencies:
+- Python 3.10 or newer
+- Git, if you want to upload (“push”) your project to GitHub
 
-    python -m pip install -r requirements.txt
+## Set up and run the app
 
-### Run the Application
+1. Open a terminal in the NeuroMitra project folder.
+2. Install the required packages:
 
-Start the Streamlit frontend:
+   ```bash
+   python -m pip install -r requirements.txt
+   ```
 
-    python -m streamlit run app.py
+3. Start the app:
 
-Open your browser at:
+   ```bash
+   python -m streamlit run app.py
+   ```
 
-    http://localhost:8501
+4. Open this address in your browser:
+
+   [http://localhost:8501](http://localhost:8501)
+
+To stop the app, return to the terminal and press **Ctrl+C**.
+
+## Upload the project to GitHub
+
+If your project is already connected to a GitHub repository, open a terminal in the project folder and run:
+
+```bash
+git add .
+git commit -m "Update NeuroMitra README"
+git push
+```
+
+If GitHub asks you to sign in or set up a remote repository, follow its instructions. You’ll need a GitHub repository before you can push the project.
