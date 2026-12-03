@@ -1,0 +1,806 @@
+import streamlit as st
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+import joblib
+import os
+import glob
+
+# ==========================================
+# PAGE CONFIGURATION
+# ==========================================
+
+st.set_page_config(
+    page_title="NeuroMitra | NeuroGuard",
+    page_icon="­ƒºá",
+    layout="wide"
+)
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(BASE_DIR, "ml", "processed")
+MODEL_PATH = os.path.join(
+    BASE_DIR, "ml", "models", "neuroguard_rf.pkl"
+)
+
+WINDOW_SECONDS = 10
+STEP_SECONDS = 5
+
+FEATURE_NAMES = [
+    "mean_absolute",
+    "std_mean",
+    "std_median",
+    "std_spread",
+    "rms_mean",
+    "ptp_mean",
+    "line_length",
+    "zero_crossings",
+    "delta_power",
+    "theta_power",
+    "alpha_power",
+    "beta_power",
+    "gamma_power"
+]
+
+# ==========================================
+# CUSTOM DESIGN
+# ==========================================
+
+st.markdown("""
+<style>
+.stApp {
+    background-color: #10151D;
+    color: #F5F7FA;
+}
+
+[data-testid="stSidebar"] {
+    background-color: #19232F;
+}
+
+h1, h2, h3 {
+    color: #F4F7FB;
+}
+
+.metric-card {
+    background-color: #1D2937;
+    padding: 20px;
+    border-radius: 14px;
+    border: 1px solid #344458;
+}
+
+.notice {
+    background-color: #292B25;
+    padding: 14px;
+    border-radius: 10px;
+    border-left: 4px solid #E6B450;
+}
+</style>
+""", unsafe_allow_html=True)
+
+# ==========================================
+# LOAD TRAINED MODEL
+# ==========================================
+
+@st.cache_resource
+def load_model():
+
+    artifact = joblib.load(MODEL_PATH)
+
+    if isinstance(artifact, dict):
+
+        model = artifact["model"]
+        threshold = artifact.get("threshold", 0.5)
+        features = artifact.get("features", FEATURE_NAMES)
+
+    else:
+
+        model = artifact
+        threshold = 0.5
+        features = FEATURE_NAMES
+
+    return model, float(threshold), list(features)
+
+
+# ==========================================
+# EEG FEATURE EXTRACTION
+# Same logic as training
+# ==========================================
+
+def extract_features(window, fs):
+
+    # Remove channel-wise DC offset
+    x = window - np.mean(
+        window,
+        axis=1,
+        keepdims=True
+    )
+
+    std = np.std(x, axis=1)
+
+    rms = np.sqrt(
+        np.mean(x ** 2, axis=1)
+    )
+
+    ptp = np.ptp(x, axis=1)
+
+    line_length = np.mean(
+        np.abs(np.diff(x, axis=1)),
+        axis=1
+    )
+
+    zero_crossings = np.mean(
+        np.diff(np.signbit(x), axis=1),
+        axis=1
+    )
+
+    # Frequency-domain features
+    spectrum = np.abs(
+        np.fft.rfft(x, axis=1)
+    ) ** 2
+
+    frequencies = np.fft.rfftfreq(
+        x.shape[1],
+        d=1 / fs
+    )
+
+    total_mask = (
+        (frequencies >= 0.5) &
+        (frequencies <= 40)
+    )
+
+    total_power = np.sum(
+        spectrum[:, total_mask]
+    )
+
+    bands = [
+        (0.5, 4),
+        (4, 8),
+        (8, 13),
+        (13, 30),
+        (30, 40)
+    ]
+
+    powers = []
+
+    for low, high in bands:
+
+        mask = (
+            (frequencies >= low) &
+            (frequencies < high)
+        )
+
+        power = np.sum(
+            spectrum[:, mask]
+        )
+
+        powers.append(
+            power / (total_power + 1e-12)
+        )
+
+    return [
+        np.mean(np.abs(x)),
+        np.mean(std),
+        np.median(std),
+        np.std(std),
+        np.mean(rms),
+        np.mean(ptp),
+        np.mean(line_length),
+        np.mean(zero_crossings),
+        *powers
+    ]
+
+
+# ==========================================
+# PREDICTION FUNCTION
+# ==========================================
+
+def predict_recording(
+    eeg,
+    fs,
+    model,
+    threshold,
+    features
+):
+
+    window_size = int(WINDOW_SECONDS * fs)
+    step_size = int(STEP_SECONDS * fs)
+
+    rows = []
+
+    for offset in range(
+        0,
+        eeg.shape[1] - window_size + 1,
+        step_size
+    ):
+
+        window = eeg[
+            :,
+            offset:offset + window_size
+        ]
+
+        values = extract_features(
+            window,
+            fs
+        )
+
+        row = pd.DataFrame(
+            [values],
+            columns=FEATURE_NAMES
+        )
+
+        row = row[features]
+
+        probability = model.predict_proba(
+            row
+        )[0][1]
+
+        rows.append({
+            "time": offset / fs,
+            "probability": probability,
+            "prediction": int(
+                probability >= threshold
+            )
+        })
+
+    return pd.DataFrame(rows)
+
+
+# ==========================================
+# LOAD PREPROCESSED EEG
+# ==========================================
+
+@st.cache_data(show_spinner="Loading EEG recording...")
+def load_eeg(path):
+
+    with np.load(path) as data:
+
+        eeg = data["eeg"].copy()
+
+        channels = data["channels"].astype(
+            str
+        ).tolist()
+
+        fs = float(
+            data["sampling_rate"].item()
+        )
+
+        patient = str(
+            data["patient"].item()
+        )
+
+        filename = str(
+            data["filename"].item()
+        )
+
+    return eeg, channels, fs, patient, filename
+
+
+# ==========================================
+# HEADER
+# ==========================================
+
+st.title("­ƒºá NeuroMitra")
+
+st.subheader(
+    "NeuroGuard ÔÇö EEG Monitoring & Experimental Forecast Dashboard"
+)
+
+st.write(
+    "Monitor EEG recordings, visualize brain-wave activity "
+    "and explore experimental machine-learning forecast scores."
+)
+
+st.markdown("""
+<div class="notice">
+<b>Research prototype:</b> Forecast scores are experimental model outputs.
+They are not clinically validated seizure warnings or medical diagnoses.
+</div>
+""", unsafe_allow_html=True)
+
+
+# ==========================================
+# SIDEBAR
+# ==========================================
+
+st.sidebar.title("NeuroGuard Controls")
+
+if not os.path.exists(MODEL_PATH):
+
+    st.error(
+        f"Trained model not found: {MODEL_PATH}"
+    )
+
+    st.stop()
+
+try:
+
+    model, threshold, model_features = load_model()
+
+except Exception as error:
+
+    st.error(
+        f"Unable to load model: {error}"
+    )
+
+    st.stop()
+
+
+files = sorted(
+    glob.glob(
+        os.path.join(DATA_DIR, "*.npz")
+    )
+)
+
+if not files:
+
+    st.error(
+        "No preprocessed EEG recordings found."
+    )
+
+    st.stop()
+
+
+patient_names = sorted(
+    set(
+        os.path.basename(path).split("_")[0]
+        for path in files
+    )
+)
+
+selected_patient = st.sidebar.selectbox(
+    "Select Patient",
+    patient_names
+)
+
+
+patient_files = [
+    path
+    for path in files
+    if os.path.basename(path).startswith(
+        selected_patient + "_"
+    )
+]
+
+selected_file = st.sidebar.selectbox(
+    "Select EEG Recording",
+    patient_files,
+    format_func=lambda x: os.path.basename(x)
+)
+
+st.sidebar.markdown("---")
+
+st.sidebar.write("Model: Random Forest")
+st.sidebar.write("Forecast horizon: 2 hours")
+st.sidebar.write("Window size: 10 seconds")
+st.sidebar.write("Step size: 5 seconds")
+
+st.sidebar.write(
+    f"Decision threshold: {threshold:.2f}"
+)
+
+
+# ==========================================
+# LOAD SELECTED RECORDING
+# ==========================================
+
+try:
+
+    eeg, channels, fs, patient, filename = load_eeg(
+        selected_file
+    )
+
+except Exception as error:
+
+    st.error(
+        f"Unable to read EEG recording: {error}"
+    )
+
+    st.stop()
+
+
+duration = eeg.shape[1] / fs
+
+
+# ==========================================
+# RECORDING INFORMATION
+# ==========================================
+
+st.markdown("---")
+
+st.header("­ƒôè EEG Recording Information")
+
+col1, col2, col3, col4 = st.columns(4)
+
+col1.metric(
+    "Patient",
+    patient.upper()
+)
+
+col2.metric(
+    "EEG Channels",
+    len(channels)
+)
+
+col3.metric(
+    "Sampling Rate",
+    f"{fs:g} Hz"
+)
+
+col4.metric(
+    "Duration",
+    f"{duration / 60:.1f} min"
+)
+
+
+# ==========================================
+# EEG SIGNAL VISUALIZATION
+# ==========================================
+
+st.markdown("---")
+
+st.header("­ƒôê EEG Signal Visualization")
+
+channel_index = st.selectbox(
+    "Choose EEG Channel",
+    range(len(channels)),
+    format_func=lambda i: channels[i]
+)
+
+
+display_seconds = st.slider(
+    "Display duration (seconds)",
+    min_value=10,
+    max_value=max(10, min(120, int(duration))),
+    value=min(30, max(10, int(duration))),
+    step=5
+)
+
+
+max_start = max(
+    0,
+    int(duration) - display_seconds
+)
+
+start_time = st.slider(
+    "Start time (seconds)",
+    min_value=0,
+    max_value=max_start,
+    value=0,
+    step=5
+)
+
+
+start_sample = int(start_time * fs)
+
+end_sample = min(
+    eeg.shape[1],
+    int((start_time + display_seconds) * fs)
+)
+
+signal = eeg[
+    channel_index,
+    start_sample:end_sample
+]
+
+
+# Downsample only for visualization
+
+plot_step = max(
+    1,
+    int(fs / 128)
+)
+
+time_axis = (
+    np.arange(
+        start_sample,
+        start_sample + len(signal),
+        plot_step
+    ) / fs
+)
+
+
+fig = go.Figure()
+
+fig.add_trace(
+    go.Scatter(
+        x=time_axis,
+        y=signal[::plot_step],
+        mode="lines",
+        name=channels[channel_index],
+        line=dict(width=1)
+    )
+)
+
+fig.update_layout(
+    template="plotly_dark",
+    height=350,
+    title=f"EEG Waveform ÔÇö {channels[channel_index]}",
+    xaxis_title="Time (seconds)",
+    yaxis_title="Amplitude (Volts)"
+)
+
+st.plotly_chart(
+    fig,
+    use_container_width=True
+)
+
+
+# ==========================================
+# EXPERIMENTAL FORECAST
+# ==========================================
+
+st.markdown("---")
+
+st.header("­ƒñû Experimental 2-Hour Forecast")
+
+if st.button(
+    "Analyze EEG Recording",
+    type="primary"
+):
+
+    with st.spinner(
+        "Extracting EEG features and running Random Forest..."
+    ):
+
+        try:
+
+            results = predict_recording(
+                eeg,
+                fs,
+                model,
+                threshold,
+                model_features
+            )
+
+            if results.empty:
+
+                st.warning(
+                    "Recording is too short for a 10-second window."
+                )
+
+                st.stop()
+
+            st.session_state["forecast_results"] = results
+
+            st.session_state["forecast_patient"] = patient
+
+            st.session_state["forecast_file"] = filename
+
+        except Exception as error:
+
+            st.error(
+                f"Prediction failed: {error}"
+            )
+
+            st.stop()
+
+
+# ==========================================
+# DISPLAY FORECAST RESULTS
+# ==========================================
+
+if "forecast_results" in st.session_state:
+
+    if (
+        st.session_state.get("forecast_patient") != patient
+        or
+        st.session_state.get("forecast_file") != filename
+    ):
+
+        st.info(
+            "Click Analyze EEG Recording to analyze this selection."
+        )
+
+        st.stop()
+
+
+    results = st.session_state[
+        "forecast_results"
+    ]
+
+    latest = results.iloc[-1]
+
+    probability = float(
+        latest["probability"]
+    )
+
+    predicted = int(
+        latest["prediction"]
+    )
+
+
+    score_col, status_col = st.columns(2)
+
+    score_col.metric(
+        "Latest Experimental Forecast Score",
+        f"{probability * 100:.1f}%"
+    )
+
+
+    if predicted:
+
+        status_col.error(
+            "Model threshold reached"
+        )
+
+        st.warning(
+            "The model score crossed its experimental threshold. "
+            "This is not a confirmed seizure or a clinically reliable warning."
+        )
+
+    else:
+
+        status_col.success(
+            "Model threshold not reached"
+        )
+
+        st.info(
+            "The latest model score is below the experimental threshold. "
+            "This does not rule out a future seizure."
+        )
+
+
+    # ======================================
+    # FORECAST GRAPH
+    # ======================================
+
+    st.subheader(
+        "Forecast Score Across Recording"
+    )
+
+    forecast_fig = go.Figure()
+
+    forecast_fig.add_trace(
+        go.Scatter(
+            x=results["time"] / 60,
+            y=results["probability"] * 100,
+            mode="lines",
+            name="Experimental score"
+        )
+    )
+
+    forecast_fig.add_hline(
+        y=threshold * 100,
+        line_dash="dash",
+        annotation_text="Model threshold"
+    )
+
+    forecast_fig.update_layout(
+        template="plotly_dark",
+        height=350,
+        xaxis_title="Recording Time (minutes)",
+        yaxis_title="Model Score (%)",
+        yaxis=dict(range=[0, 100])
+    )
+
+    st.plotly_chart(
+        forecast_fig,
+        use_container_width=True
+    )
+
+
+    # ======================================
+    # RECENT RESULTS
+    # ======================================
+
+    st.subheader(
+        "Recent Model Results"
+    )
+
+    recent = results.tail(10).copy()
+
+    recent["time"] = (
+        recent["time"] / 60
+    ).round(2)
+
+    recent["probability"] = (
+        recent["probability"] * 100
+    ).round(2)
+
+    recent = recent.rename(
+        columns={
+            "time": "Time (minutes)",
+            "probability": "Score (%)",
+            "prediction": "Threshold Reached"
+        }
+    )
+
+    st.dataframe(
+        recent,
+        use_container_width=True,
+        hide_index=True
+    )
+
+
+# ==========================================
+# MODEL INFORMATION
+# ==========================================
+
+st.markdown("---")
+
+st.header("­ƒôè Model Information")
+
+info1, info2, info3 = st.columns(3)
+
+info1.metric(
+    "Algorithm",
+    "Random Forest"
+)
+
+info2.metric(
+    "Input Features",
+    len(model_features)
+)
+
+info3.metric(
+    "Forecast Horizon",
+    "2 Hours"
+)
+
+
+st.caption(
+    "The model was trained using patient-separated CHB-MIT EEG data. "
+    "Its held-out test ROC-AUC was approximately 0.435 and positive-class "
+    "recall was approximately 0.47. These results indicate limited "
+    "predictive performance and do not establish clinical usefulness."
+)
+
+
+# ==========================================
+# FOOTER
+# ==========================================
+
+st.markdown("---")
+
+st.caption(
+    "NeuroMitra | NeuroGuard Hackathon Prototype | "
+    "For research and demonstration only."
+)
+[Rainmeter]
+SkinPath=C:\Users\Admin\OneDrive\Documents\Rainmeter\Skins\
+Logging=0
+[Mond\Clock]
+Active=0
+WindowX=500
+WindowY=30
+ClickThrough=0
+Draggable=0
+SnapEdges=0
+KeepOnScreen=0
+AlwaysOnTop=-1
+SavePosition=0
+[Mond\Player]
+Active=0
+WindowX=463
+WindowY=488
+ClickThrough=0
+Draggable=1
+SnapEdges=1
+KeepOnScreen=1
+AlwaysOnTop=0
+[Mond\Recycle Bin]
+Active=0
+WindowX=1575
+WindowY=966
+ClickThrough=0
+Draggable=1
+SnapEdges=1
+KeepOnScreen=1
+AlwaysOnTop=0
+[Mond\Weather]
+Active=0
+WindowX=851
+WindowY=556
+ClickThrough=0
+Draggable=1
+SnapEdges=1
+KeepOnScreen=1
+AlwaysOnTop=0
+[Mond\Settings]
+Active=0
+WindowX=309
+WindowY=238
+ClickThrough=0
+Draggable=1
+SnapEdges=1
+KeepOnScreen=1
+AlwaysOnTop=0
