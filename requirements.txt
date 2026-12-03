@@ -2,3 +2,15 @@ streamlit
 plotly
 pandas
 numpy
+fastapi
+uvicorn[standard]
+pydantic
+python-dotenv
+python-multipart
+requests
+httpx
+joblib
+scikit-learn
+scipy
+supabase
+pytest

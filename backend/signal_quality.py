@@ -1,4 +1,4 @@
-﻿import numpy as np
+import numpy as np
 
 def assess_signal_quality(signal, sampling_rate=256):
     """Perform basic technical EEG signal validation."""
@@ -7,16 +7,40 @@ def assess_signal_quality(signal, sampling_rate=256):
         data = np.asarray(signal, dtype=float).flatten()
 
         if data.size == 0:
-            return {"quality": "UNCERTAIN", "issues": ["Empty signal"]}
+            return {
+                "quality": "UNCERTAIN",
+                "is_valid": False,
+                "issues": ["Empty signal"],
+                "statistics": {},
+            }
 
-        if sampling_rate <= 0:
-            return {"quality": "UNCERTAIN", "issues": ["Invalid sampling rate"]}
+        if sampling_rate is None or sampling_rate <= 0:
+            return {
+                "quality": "UNCERTAIN",
+                "is_valid": False,
+                "issues": ["Invalid sampling rate"],
+                "statistics": {"samples": int(data.size)},
+            }
 
         if not np.all(np.isfinite(data)):
-            return {"quality": "UNCERTAIN", "issues": ["Invalid signal values"]}
+            return {
+                "quality": "UNCERTAIN",
+                "is_valid": False,
+                "issues": ["Invalid signal values"],
+                "statistics": {"samples": int(data.size), "sampling_rate": sampling_rate},
+            }
 
         if len(data) < sampling_rate:
-            return {"quality": "UNCERTAIN", "issues": ["Signal too short"]}
+            return {
+                "quality": "UNCERTAIN",
+                "is_valid": False,
+                "issues": ["Signal too short"],
+                "statistics": {
+                    "samples": len(data),
+                    "sampling_rate": sampling_rate,
+                    "duration_seconds": len(data) / sampling_rate,
+                },
+            }
 
         std_dev = float(np.std(data))
         issues = []
@@ -35,11 +59,16 @@ def assess_signal_quality(signal, sampling_rate=256):
                 "samples": len(data),
                 "sampling_rate": sampling_rate,
                 "duration_seconds": len(data) / sampling_rate,
-                "standard_deviation": std_dev
-            }
+                "standard_deviation": std_dev,
+            },
         }
 
     except (ValueError, TypeError):
-        return {"quality": "UNCERTAIN", "issues": ["Invalid input"]}
+        return {
+            "quality": "UNCERTAIN",
+            "is_valid": False,
+            "issues": ["Invalid input"],
+            "statistics": {},
+        }
 
 
