@@ -1,0 +1,52 @@
+[theme]
+base = "light"
+primaryColor = "#0D5C4B"
+backgroundColor = "#DDD5CA"
+secondaryBackgroundColor = "#F4F0EA"
+textColor = "#1F1B18"
+linkColor = "#0D5C4B"
+borderColor = "#FFFFFF"
+codeBackgroundColor = "#EAE3D9"
+codeTextColor = "#1F1B18"
+
+font = "'Work Sans':https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600&display=swap"
+headingFont = "Outfit:https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&display=swap"
+codeFont = "'Red Hat Mono':https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500;700&display=swap"
+
+baseFontSize = 14
+baseFontWeight = 400
+headingFontSizes = ["32px", "26px", "18px", "15px", "14px", "12px"]
+headingFontWeights = [700, 700, 600, 600, 600, 600]
+metricValueFontSize = "28px"
+metricValueFontWeight = 700
+
+baseRadius = "18px"
+buttonRadius = "9999px"
+showWidgetBorder = true
+showSidebarBorder = false
+paddingTop = "1.25rem"
+paddingBottom = "2rem"
+
+redColor = "#B91C1C"
+orangeColor = "#B45309"
+yellowColor = "#B45309"
+greenColor = "#0D5C4B"
+blueColor = "#2563EB"
+grayColor = "#575049"
+
+chartCategoricalColors = ["#0D5C4B", "#2563EB", "#10B981", "#B91C1C", "#B45309", "#1F1B18", "#575049"]
+
+[theme.sidebar]
+backgroundColor = "#ECE6DD"
+secondaryBackgroundColor = "#F4F0EA"
+textColor = "#1F1B18"
+borderColor = "#FFFFFF"
+codeBackgroundColor = "#E5DED4"
+codeTextColor = "#1F1B18"
+primaryColor = "#0D5C4B"
+linkColor = "#0D5C4B"
+paddingTop = "1rem"
+paddingBottom = "1.5rem"
+
+[browser]
+gatherUsageStats = false
