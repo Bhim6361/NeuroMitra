@@ -1,90 +1,68 @@
 # NeuroMitra
+AI-powered EEG analysis, seizure detection, 2-hour-ahead seizure forecasting & early warning (research prototype), and caregiver alert platform.
 
-**Team TechNova** · AI in Healthcare  
-AI-powered EEG Seizure Detection and Caregiver Alert System.
+> **Research Disclaimer:** NeuroMitra is a hackathon and research prototype only. It does **not** diagnose epilepsy, replace clinical evaluation, or guarantee whether a seizure will occur.
 
-> **Research & Demonstration Notice:** NeuroMitra is a research prototype. It does **not** diagnose epilepsy or replace clinical judgement. Simulated demo metrics and notifications are clearly labelled until a trained `ml/seizure_model.pkl` bundle and external notification credentials are supplied.
+---
 
-## Project Structure
+## Architecture
+- **Frontend (`app.py`, `components/`)**: Streamlit dashboard integrating FastAPI + Supabase operations (`Overview`, `Patients`, `EEG Monitoring`, `Caregiver Alerts`, `Model Performance`, `2-Hour Seizure Risk`) alongside preserved Stitch/HTML UI prototypes (`stitch_ui/`, `stitch_neuromitra_seizure_monitoring_dashboard/`, `frontend/`).
+- **Backend (`backend/`)**: FastAPI REST API (`main.py`, `upload.py`, `prediction.py`, `patient_routes.py`, `session_routes.py`, `alert_routes.py`, `forecast_routes.py`, `early_warning_routes.py`, `signal_quality.py`, `security.py`, `supabase_client.py`) with optional local SQLite fallback (`database.py`) and notification helpers (`notifications.py`).
+- **ML Pipelines (`ml/`)**:
+  - **Seizure Detection**: `ml/train_all.py`, `ml/preprocessing.py`, `backend/prediction.py` (`ml/seizure_model.pkl`).
+  - **2-Hour Seizure Forecasting (CSV/Session)**: `ml/forecast_labels.py`, `ml/forecast_preprocessing.py`, `ml/forecast_features.py`, `ml/train_forecasting.py`, `ml/forecast_inference.py` (`ml/models/seizure_forecasting_model.pkl`).
+  - **2-Hour Early Seizure Warning (EDF)**: `ml/early_warning/` (`ml/models/early_warning.joblib`, `POST /predict-early-seizure`).
+- **Database & Storage (`supabase/schema.sql`, `supabase/migrations/`)**: PostgreSQL tables (`patients`, `eeg_sessions`, `prediction_history`, `caregiver_alerts`, `model_performance_metrics`, `seizure_forecasts`) with RLS and private `eeg-uploads` Storage bucket.
 
-- `app.py` — Main 9-page Streamlit Clinical Dashboard (`Overview`, `Live EEG Monitor`, `2 Hours Before Detection`, `Performance & Evaluation`, `Model Insights`, `Signal Quality Review`, `Alerts & Caregiver`, `Data & Pipeline`, `Settings & About`)
-- `mock_data.py` — Temporary deterministic CHB-MIT demo data provider (`get_live_windows`, `get_lopo_evaluations`, `get_rf_feature_importance`, `get_cnn_training_curves`, `get_uncertain_segments`)
-- `components/` — Reusable UI kit (`ui_kit.py`, `status_cards.py`, `charts.py`, `sidebar.py`, `auth.py`, `prediction_panel.py`, `model_performance.py`, `views_primary.py`, `views_secondary.py`)
-- `backend/` — FastAPI server (`main.py`), SQLite persistence (`database.py`), EEG validation/upload (`upload.py`), prediction & alert routes (`prediction.py`), signal quality (`signal_quality.py`), notification service (`notifications.py`)
-- `ml/` — Training (`train_all.py`), cached GroupKFold evaluation (`eval_cached.py`, `eval_cached_output.txt`), shared EEG processor (`eeg_processor.py`), and deterministic live-demo signal generator (`live_simulation.py`)
-- `stitch_neuromitra_seizure_monitoring_dashboard/` — Preserved Stitch UI prototypes & design docs
-- `stitch_ui/` & `frontend/` — Preserved HTML/JS web dashboards
+---
 
-## Windows Setup & Execution (PowerShell / VS Code)
+## Setup & Installation
 
+### Windows PowerShell
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-streamlit run app.py
 ```
 
-Open **http://localhost:8501** in your browser.
+### Ubuntu WSL
+```bash
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
 
-The local demo account is `demo` / `neuromitra2026` (password stored as salted PBKDF2-HMAC-SHA256). Public registration is limited to Caregiver and Researcher roles. Admin accounts must be provisioned by an administrator.
+---
 
-*(Optional)* Run the FastAPI backend or test suite:
+## Running the Application
 
+1. **Start FastAPI Backend:**
+   ```powershell
+   .\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --port 8000
+   ```
+2. **Start Streamlit Frontend:**
+   ```powershell
+   .\.venv\Scripts\python.exe -m streamlit run app.py
+   ```
+
+- **Frontend:** http://localhost:8501
+- **Backend:** http://127.0.0.1:8000
+- **API Docs:** http://127.0.0.1:8000/docs
+
+---
+
+## Key API Endpoints
+- `GET /`, `GET /health`, `GET /model-status`
+- `POST /upload-eeg`, `GET /sessions/`, `DELETE /sessions/{session_id}`
+- `POST /predict`, `GET /predictions/`
+- `POST /predict-early-seizure`, `GET /early-warning/model-status`
+- `GET /forecast/model-status`, `POST /forecast/predict`, `POST /forecast/upload-and-predict`, `GET /forecast/history`
+- `POST /patients/`, `GET /patients/`, `GET /patients/{patient_id}`, `PUT /patients/{patient_id}`, `DELETE /patients/{patient_id}`
+- `GET /alerts/`, `PATCH /alerts/{alert_id}`
+
+---
+
+## Running Automated Tests
 ```powershell
-uvicorn backend.main:app --reload --port 8000
-python -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -v
 ```
-
-## Screenshot Checklist (9 Pages & Key States)
-
-- [ ] **1. Overview** — Dark navy (`#0B1220`) & Light Glass toggle, `chb01` selected, model availability, configured threshold and consecutive-window rule, mini EEG trace, 24h illustrative timeline, Quick Action buttons.
-- [ ] **2. Live EEG Monitor** — Continuously updating six-channel simulated EEG, EEG-derived demo score or trained-model probability, signal-quality gating, threshold and consecutive-window confirmation, persistent caregiver alert.
-- [ ] **3a. 2 Hours Before Detection — Playing / Normal** — `T-02:00:00` countdown clock, continuous timeline with moving playhead, `300x` playback speed.
-- [ ] **3b. 2 Hours Before Detection — Alert Fired** — Red edge glow, `SEIZURE ALERT` badge, `k`-consecutive window rule met, simulated caregiver notification preview & event log.
-- [ ] **3c. 2 Hours Before Detection — Empty (< 2h)** — Amber warning banner showing actual 42-minute available duration.
-- [ ] **3d. 2 Hours Before Detection — Error (Missing file)** — Graceful error card with recovery button.
-- [ ] **4. Performance & Evaluation** — Cached report (`ml/eval_cached_output.txt`) separated from explicitly fabricated illustrative UI examples; CSV/JSON export.
-- [ ] **5. Model Insights** — Top-15 RF band-power feature importance, CNN loss/accuracy curves, 4s EEG window + saliency heatmap overlay.
-- [ ] **6. Signal Quality Review** — 4-category `UNCERTAIN` gallery (`Motion artefact`, `Flat channel`, `Clipping`, `High-frequency noise`), full trace drawer, `Mark as normal` / `Mark as seizure` / `Skip`, reviewed counter.
-- [ ] **7. Alerts & Caregiver (Desktop + Mobile View)** — Alert history, Acknowledge button, caregiver contacts, test alert, and `390px` Caregiver Mobile View.
-- [ ] **8. Data & Pipeline** — CHB-MIT dataset browser with search/filter, 5-step pipeline diagram, configuration cards, privacy notice.
-- [ ] **9. Settings & About** — Threshold/k-rule/window/theme/units/demo controls, Team TechNova credits, roadmap, and limitations.
-
-## Live EEG Demo and Safety
-
-The **Live EEG Monitor** generates labelled Normal, Noisy, or Seizure-like synthetic EEG windows and reruns the existing feature-extraction/inference pipeline on each window. The configured score threshold, signal-quality gate, and consecutive-window rule determine whether an alert is raised. Alerts are saved in SQLite, are de-duplicated per simulation run, and can be acknowledged and inspected in **Alerts & Caregiver**.
-
-Without `ml/seizure_model.pkl`, the display uses the explicitly labelled heuristic demonstration score—not a trained ML probability or a clinical prediction. Synthetic signal results, notifications, and illustrative dashboard metrics are not evidence of model accuracy or clinical effectiveness. Notification delivery stays in Local Demonstration Mode unless real service credentials are deliberately configured.
-
-## Deployment
-
-The repository includes a Docker image definition for deployment. Provide persistent storage for `/app/data` so SQLite users, analyses, and alerts survive container replacement. Do not mount or ship local EEG uploads or the development database.
-
-```powershell
-docker build -t neuromitra .
-$env:NEUROMITRA_ADMIN_USERNAME = "admin"
-$env:NEUROMITRA_ADMIN_PASSWORD = Read-Host "Set a unique password (12+ characters)"
-docker volume create neuromitra-data
-docker run --name neuromitra -p 8501:8501 `
-  --env NEUROMITRA_DEMO_MODE=false `
-  --env NEUROMITRA_ADMIN_USERNAME `
-  --env NEUROMITRA_ADMIN_PASSWORD `
-  --mount source=neuromitra-data,target=/app/data `
-  neuromitra:latest
-```
-
-For a managed platform, configure the same environment variables and a persistent writable volume at `/app/data`. Set `NEUROMITRA_DEMO_MODE=false`, configure a unique Admin password through the platform's secret manager, and add notification credentials only when authorized. Never put secrets in source control. The app is deployable as a Streamlit app, but external hosting must be linked to the GitHub repository and provisioned separately.
-
-**Deployment limitation:** no hosting account or deployment credentials are configured in this workspace, so this work prepares the project but does not publish it. After deployment, verify the provider's health check and the public URL before sharing it.
-
-## 90-Second Hackathon Demo Script
-
-1. **0:00–0:15 — Login & Overview:** Sign in, select a patient, and review the clearly labelled demonstration state and available EEG-driven simulation.
-2. **0:15–0:40 — Live EEG Monitor:** Select **Seizure-like**, start the continuous synthetic stream, and observe the EEG-derived demo score, signal-quality gate, and configured consecutive-window confirmation. This is not a clinical detection demonstration.
-3. **0:40–0:55 — Caregiver Alerts:** Open the generated simulated alert, review patient/event/score/quality/delivery details, acknowledge it, and revisit its history.
-5. **0:55–1:05 — Performance & Evaluation:** Review the cached report (`ml/eval_cached_output.txt`) separately from the explicitly fabricated illustrative demo rows and curves.
-6. **1:05–1:18 — Uncertain Review:** Open **Signal Quality Review** to show how motion artefact, flat channels, clipping, and high-frequency noise are gated as `UNCERTAIN` and routed for human review; click **Mark as normal** to update the reviewed counter.
-7. **1:18–1:30 — Caregiver Mobile View:** Open **Alerts & Caregiver** and switch to **Mobile Caregiver View (390px)** to show the responsive status card, acknowledge button, and simulated contact action.
-
-

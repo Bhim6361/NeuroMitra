@@ -8,7 +8,36 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from components.api_client import fetch_model_status
+
 NOT_AVAILABLE_TEXT = "Not available yet"
+
+CLASSIFICATION_METRIC_SPECS = (
+    {
+        "key": "accuracy",
+        "label": "Accuracy",
+        "icon": ":material/verified:",
+        "description": "Overall proportion of correctly classified EEG windows on patient-wise holdout data.",
+    },
+    {
+        "key": "precision",
+        "label": "Precision",
+        "icon": ":material/target:",
+        "description": "Proportion of predicted seizure alerts that correspond to true seizure events.",
+    },
+    {
+        "key": "recall",
+        "label": "Recall",
+        "icon": ":material/search_check:",
+        "description": "Proportion of true seizure windows correctly recalled by the classifier.",
+    },
+    {
+        "key": "f1_score",
+        "label": "F1-Score",
+        "icon": ":material/balance:",
+        "description": "Harmonic mean of precision and recall for seizure-class predictions.",
+    },
+)
 
 METRIC_SPECS = (
     {
@@ -42,12 +71,17 @@ METRIC_SPECS = (
 
 
 def get_supplied_model_evaluation_metrics() -> dict[str, Any] | None:
-    """Placeholder hook for evaluation results supplied by the model/evaluation team.
+    """Fetch evaluation results from the FastAPI backend /model-status if available.
 
-    Returns None until the model/evaluation team supplies real patient-wise holdout
-    results (expected keys: 'seizure_sensitivity', 'false_alarms_per_hour',
-    'detection_delay_seconds', and optional 'records' list for charting).
+    Returns None when the backend is unreachable or when the model/evaluation team
+    has not supplied real patient-wise holdout results in model_performance_metrics.
     """
+    resp = fetch_model_status()
+    if not resp.get("ok") or not isinstance(resp.get("data"), dict):
+        return None
+    eval_metrics = resp["data"].get("evaluation_metrics")
+    if isinstance(eval_metrics, dict):
+        return eval_metrics
     return None
 
 
@@ -60,7 +94,7 @@ def format_evaluation_metric(raw_value: Any, metric_key: str) -> str:
     if math.isnan(val) or math.isinf(val) or val < 0:
         return NOT_AVAILABLE_TEXT
 
-    if metric_key == "seizure_sensitivity":
+    if metric_key in {"seizure_sensitivity", "accuracy", "precision", "recall", "f1_score"}:
         if val <= 1.0:
             return f"{val:.1%}"
         if val <= 100.0:
@@ -158,6 +192,19 @@ def render_model_performance_section(supplied_metrics: dict[str, Any] | None = N
     # Simple cards for the three project evaluation measures
     cols = st.columns(3)
     for col, spec in zip(cols, METRIC_SPECS):
+        formatted_val = format_evaluation_metric(active_payload.get(spec["key"]), spec["key"])
+        with col:
+            with st.container(border=True, height="stretch"):
+                st.markdown(f"{spec['icon']} **{spec['label']}**")
+                st.metric(
+                    label=spec["label"],
+                    value=formatted_val,
+                    label_visibility="collapsed",
+                )
+                st.caption(spec["description"])
+
+    cls_cols = st.columns(4)
+    for col, spec in zip(cls_cols, CLASSIFICATION_METRIC_SPECS):
         formatted_val = format_evaluation_metric(active_payload.get(spec["key"]), spec["key"])
         with col:
             with st.container(border=True, height="stretch"):

@@ -23,13 +23,13 @@ def assess_signal_quality(signal, sampling_rate: float = 256) -> dict:
                 "statistics": {},
             }
 
-        if sampling_rate <= 0:
+        if sampling_rate is None or sampling_rate <= 0:
             return {
                 "quality": "UNCERTAIN",
                 "is_valid": False,
                 "quality_score": 0.0,
                 "issues": ["Invalid sampling rate"],
-                "statistics": {},
+                "statistics": {"samples": int(arr.size)},
             }
 
         if arr.ndim == 1:
@@ -46,7 +46,11 @@ def assess_signal_quality(signal, sampling_rate: float = 256) -> dict:
                 "is_valid": False,
                 "quality_score": 0.0,
                 "issues": ["Invalid signal values (NaN/Inf)"],
-                "statistics": {"samples": n_samples, "channels": n_channels, "sampling_rate": sampling_rate},
+                "statistics": {
+                    "samples": n_samples,
+                    "channels": n_channels,
+                    "sampling_rate": sampling_rate,
+                },
             }
 
         if n_samples < sampling_rate:
@@ -80,14 +84,12 @@ def assess_signal_quality(signal, sampling_rate: float = 256) -> dict:
             issues.append("Unusually large signal values")
             penalty += 0.7
 
-        # Clipping / rail saturation check: consecutive identical extrema
         diffs = np.diff(arr_2d, axis=1)
         zero_diff_frac = float(np.mean(np.abs(diffs) < 1e-12))
         if zero_diff_frac > 0.25 and flat_channels < n_channels:
             issues.append("Possible amplifier clipping / repeated samples")
             penalty += 0.45
 
-        # Motion artefact / extreme jump check via robust z-score (MAD)
         med = np.median(arr_2d, axis=1, keepdims=True)
         mad = np.median(np.abs(arr_2d - med), axis=1, keepdims=True) + 1e-9
         robust_z = np.max(np.abs(arr_2d - med) / (1.4826 * mad))
@@ -95,7 +97,6 @@ def assess_signal_quality(signal, sampling_rate: float = 256) -> dict:
             issues.append("High-amplitude motion artefact spike")
             penalty += 0.35
 
-        # Spectral noise checks (high-frequency >30 Hz muscle noise or 50/60 Hz line noise)
         high_freq_ratio = 0.0
         if n_samples >= max(32, int(sampling_rate)):
             freqs, psd = welch(
@@ -140,6 +141,3 @@ def assess_signal_quality(signal, sampling_rate: float = 256) -> dict:
             "issues": ["Invalid input"],
             "statistics": {},
         }
-
-
-

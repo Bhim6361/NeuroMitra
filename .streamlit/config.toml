@@ -22,3 +22,6 @@ textColor = "#F1F5F9"
 borderColor = "#1F2A44"
 primaryColor = "#14B8A6"
 linkColor = "#3B82F6"
+
+[browser]
+gatherUsageStats = false

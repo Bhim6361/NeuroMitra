@@ -7,6 +7,26 @@ import pandas as pd
 import streamlit as st
 
 from backend.database import init_db
+from components.api_client import (
+    create_patient,
+    delete_patient,
+    fetch_alerts,
+    fetch_early_warning_model_status,
+    fetch_forecast_history,
+    fetch_forecast_model_status,
+    fetch_health,
+    fetch_model_status,
+    fetch_patient_detail,
+    fetch_patients,
+    fetch_sessions,
+    predict_early_seizure_edf,
+    predict_eeg,
+    predict_forecast,
+    update_alert_status,
+    update_patient,
+    upload_and_predict_forecast,
+    upload_eeg_csv,
+)
 from components.auth import logout, render_login_page
 from components.charts import (
     create_eeg_waveform_figure,
@@ -93,16 +113,66 @@ def load_sample_alerts() -> pd.DataFrame:
     )
 
 
-def get_real_model_inference_output() -> dict:
-    """Placeholder boundary for real backend model inference (separate from mock UI controls).
+def render_backend_error_notice(resp: dict, context: str) -> None:
+    """Display a clear, user-friendly notice when a FastAPI request fails."""
+    status_code = resp.get("status_code")
+    err_msg = resp.get("error") or f"{context} failed."
+    if status_code is None:
+        st.info(
+            f"{context}: {err_msg}",
+            icon=":material/cloud_off:",
+        )
+    elif status_code == 503:
+        st.warning(
+            f"{context}: {err_msg}",
+            icon=":material/database:",
+        )
+    else:
+        st.error(
+            f"{context}: {err_msg}",
+            icon=":material/error:",
+        )
 
-    Does NOT generate fake predictions or confidence scores. Replace the return values
-    below with the actual response from your team's ML inference service once connected.
+
+def get_real_model_inference_output() -> dict:
+    """Query the latest real backend ML inference result and /model-status availability.
+
+    Does NOT generate fake predictions or confidence scores.
     """
+    model_resp = fetch_model_status()
+    latest = st.session_state.get("latest_backend_prediction")
+
+    if isinstance(latest, dict) and latest.get("prediction_available"):
+        return {
+            "prediction_label": latest.get("prediction_label"),
+            "confidence": latest.get("confidence"),
+            "signal_quality_ok": bool(latest.get("signal_quality_ok", False)),
+            "model_status": latest.get("status", "completed"),
+            "prediction_available": True,
+            "message": latest.get("message"),
+            "prediction_id": latest.get("prediction_id"),
+        }
+
+    if model_resp.get("ok") and isinstance(model_resp.get("data"), dict):
+        ms = model_resp["data"]
+        return {
+            "prediction_label": None,
+            "confidence": None,
+            "signal_quality_ok": True,
+            "model_status": ms.get("status", "not_configured"),
+            "prediction_available": bool(ms.get("prediction_available", False)),
+            "message": ms.get("error") or "Run a prediction on uploaded EEG data in EEG Monitoring.",
+            "prediction_id": None,
+        }
+
     return {
         "prediction_label": None,
         "confidence": None,
         "signal_quality_ok": True,
+        "model_status": "backend_offline",
+        "prediction_available": False,
+        "message": model_resp.get("error") or "Backend API is not connected.",
+        "prediction_id": None,
     }
 
 
@@ -120,13 +190,25 @@ def render_mock_prediction_controls() -> dict:
 
         source_mode = st.segmented_control(
             "Prediction input source",
-            options=["Mock UI Test Input", "Real Model Inference Slot (Not Connected)"],
+            options=["Mock UI Test Input", "Real Model Inference Slot (Backend API)"],
             default="Mock UI Test Input",
             key="prediction_source_mode",
         )
 
-        if source_mode == "Real Model Inference Slot (Not Connected)":
+        if source_mode == "Real Model Inference Slot (Backend API)":
             real_output = get_real_model_inference_output()
+            if not real_output.get("prediction_available"):
+                st.info(
+                    f"Real model status: `{real_output.get('model_status', 'not_configured')}` "
+                    f"(`prediction_available=false`). {real_output.get('message', '')}",
+                    icon=":material/info:",
+                )
+            elif real_output.get("prediction_label") is None:
+                st.info(
+                    "Trained model is ready, and no EEG session has been predicted in this UI session yet. "
+                    "Upload an EEG CSV in **EEG Monitoring** and click **Run ML Seizure Prediction**.",
+                    icon=":material/psychology:",
+                )
             return {**real_output, "is_mock_input": False}
 
         c1, c2, c3 = st.columns(3, vertical_alignment="center")
@@ -315,6 +397,34 @@ def render_overview_page(
                     hide_index=True,
                     alt="User-submitted wellness check-ins from the current session",
                 )
+
+    with st.container(border=True):
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.subheader("Uploaded EEG Sessions (Backend / PostgreSQL)", icon=":material/database:")
+            st.badge("LIVE BACKEND", icon=":material/cloud_done:", color="blue")
+        with st.spinner("Loading uploaded EEG sessions..."):
+            sessions_resp = fetch_sessions(limit=10)
+        if sessions_resp.get("ok") and isinstance(sessions_resp.get("data"), dict):
+            sessions = sessions_resp["data"].get("sessions", [])
+            if sessions:
+                summary_rows = [
+                    {
+                        "Session ID": s.get("id"),
+                        "File Name": s.get("file_name"),
+                        "Samples": s.get("sample_count"),
+                        "Channels": s.get("channel_count"),
+                        "Sampling Hz": s.get("sampling_frequency"),
+                        "Signal Quality": s.get("signal_quality"),
+                        "Upload Status": s.get("upload_status"),
+                        "Created At": s.get("created_at"),
+                    }
+                    for s in sessions
+                ]
+                st.dataframe(pd.DataFrame(summary_rows), width="stretch", hide_index=True)
+            else:
+                st.caption("No EEG sessions have been uploaded to PostgreSQL yet.")
+        else:
+            render_backend_error_notice(sessions_resp, "Uploaded EEG sessions unavailable")
 
 
 def parse_uploaded_eeg_csv(uploaded_file) -> tuple[pd.DataFrame | None, str | None]:
@@ -546,7 +656,89 @@ def render_eeg_csv_uploader_section() -> tuple[pd.DataFrame, str, str, int, str]
             )
             return None
 
+        strategy_map = {
+            "Drop missing rows": "drop",
+            "Forward-fill": "ffill",
+            "Linear interpolation": "interpolate",
+        }
+        raw_bytes = uploaded_file.getvalue()
+        file_fingerprint = f"{uploaded_file.name}:{len(raw_bytes)}"
+        if st.session_state.get("last_uploaded_file_fingerprint") != file_fingerprint:
+            st.session_state["last_uploaded_file_fingerprint"] = file_fingerprint
+            st.session_state["last_uploaded_session_id"] = None
+
+        time_col_name = None if x_col == "Row Index (0, 1, 2...)" else x_col
+        channel_candidates = [c for c in numeric_candidates if c != time_col_name]
+        if not channel_candidates:
+            channel_candidates = [signal_col]
+
+        st.session_state["last_uploaded_csv"] = {
+            "raw_bytes": raw_bytes,
+            "filename": uploaded_file.name,
+            "signal_col": signal_col,
+            "time_column": time_col_name,
+            "missing_strategy": strategy_map.get(missing_strategy, "interpolate"),
+            "numeric_candidates": channel_candidates,
+            "df": df,
+        }
+
         return plot_df, x_label, signal_col, col_missing, missing_strategy
+
+
+def _build_direct_prediction_signal(
+    df: pd.DataFrame | None,
+    selected_channels: list[str],
+    fallback_plot_df: pd.DataFrame,
+    signal_col: str,
+    missing_strategy: str,
+) -> tuple[list[list[float]], list[str]]:
+    """Build a finite [channels][samples] matrix for direct /predict without a stored session."""
+    if df is not None and selected_channels:
+        cols_present = [c for c in selected_channels if c in df.columns]
+        if cols_present:
+            ch_df = pd.DataFrame(index=df.index)
+            for col in cols_present:
+                ch_df[col] = pd.to_numeric(df[col], errors="coerce").replace([np.inf, -np.inf], np.nan)
+
+            if missing_strategy == "drop":
+                ch_df = ch_df.dropna(axis=0, how="any")
+            elif missing_strategy == "ffill":
+                ch_df = ch_df.ffill().bfill().dropna(axis=0, how="any")
+            else:
+                ch_df = ch_df.interpolate(method="linear", axis=0, limit_direction="both").dropna(
+                    axis=0, how="any"
+                )
+
+            if not ch_df.empty:
+                return [ch_df[col].to_numpy(dtype=float).tolist() for col in cols_present], cols_present
+
+    return [fallback_plot_df[signal_col].to_numpy(dtype=float).tolist()], [signal_col]
+
+
+def _render_backend_prediction_outcome(pred_data: dict) -> None:
+    """Display prediction result, missing-model notice, and caregiver alert confirmation."""
+    st.session_state["latest_backend_prediction"] = pred_data
+    if not pred_data.get("prediction_available"):
+        st.warning(
+            f"Model prediction unavailable (`prediction_available=false`, "
+            f"`status={pred_data.get('status')}`). {pred_data.get('message', '')}",
+            title="ML Model Not Configured",
+            icon=":material/info:",
+        )
+        return
+
+    render_prediction_results_panel(
+        prediction_label=pred_data.get("prediction_label"),
+        confidence=pred_data.get("confidence"),
+        signal_quality_ok=bool(pred_data.get("signal_quality_ok", False)),
+        is_mock_input=False,
+    )
+    if pred_data.get("alert_created"):
+        st.error(
+            f"Caregiver alert created in PostgreSQL (Alert ID: `{pred_data.get('alert_id')}`, "
+            f"Prediction ID: `{pred_data.get('prediction_id')}`). No external SMS/call sent.",
+            icon=":material/notifications_active:",
+        )
 
 
 def render_eeg_monitoring_page(
@@ -620,6 +812,186 @@ def render_eeg_monitoring_page(
                 "Signal visualization only — displaying synthetic DEMO / SAMPLE DATA because no valid "
                 "EEG CSV signal column is currently plotted. This visualization is not a medical diagnosis."
             )
+
+    if uploaded_result is not None:
+        plot_df, _x_label, signal_col, _col_missing, _missing_strategy = uploaded_result
+        csv_meta = st.session_state.get("last_uploaded_csv", {})
+        with st.container(border=True):
+            with st.container(horizontal=True, vertical_alignment="center"):
+                st.subheader("Backend Persistence & ML Screening (FastAPI)", icon=":material/cloud_upload:")
+                st.badge("FASTAPI + SUPABASE", icon=":material/hub:", color="blue")
+
+            sf_col1, sf_col2 = st.columns(2, vertical_alignment="center")
+            with sf_col1:
+                sfreq_known = st.checkbox(
+                    "Sampling frequency is known (Hz)",
+                    value=False,
+                    key="backend_sfreq_known",
+                    help="NeuroMitra never invents a sampling rate. Check only if you know the recording rate.",
+                )
+                sampling_frequency = (
+                    st.number_input(
+                        "Sampling frequency (Hz)",
+                        min_value=1.0,
+                        max_value=4096.0,
+                        value=128.0,
+                        step=1.0,
+                        key="backend_sfreq_value",
+                    )
+                    if sfreq_known
+                    else None
+                )
+            with sf_col2:
+                use_all_channels = st.checkbox(
+                    "Include all detected numeric channels",
+                    value=True,
+                    key="backend_use_all_channels",
+                )
+                selected_channels = (
+                    csv_meta.get("numeric_candidates")
+                    if use_all_channels and csv_meta.get("numeric_candidates")
+                    else [signal_col]
+                )
+
+            # Patient selection for linking the uploaded EEG session
+            patient_options: dict[str, str | None] = {"(No patient linked)": None}
+            p_list_resp = fetch_patients(limit=100)
+            if p_list_resp.get("ok") and isinstance(p_list_resp.get("data"), dict):
+                for p in p_list_resp["data"].get("patients", []):
+                    label = f"{p.get('patient_code', '')} — {p.get('full_name', '')}".strip(" —")
+                    if p.get("id"):
+                        patient_options[label] = str(p["id"])
+            active_pid = st.session_state.get("active_patient_id")
+            default_p_idx = 0
+            opt_labels = list(patient_options.keys())
+            for idx_p, lbl_p in enumerate(opt_labels):
+                if active_pid and patient_options[lbl_p] == active_pid:
+                    default_p_idx = idx_p
+                    break
+            chosen_patient_label = st.selectbox(
+                "Link EEG upload to registered patient",
+                options=opt_labels,
+                index=default_p_idx,
+                key="eeg_upload_patient_select",
+            )
+            upload_patient_id = patient_options.get(chosen_patient_label)
+
+            act_col1, act_col2 = st.columns(2)
+            with act_col1:
+                if st.button(
+                    "Upload & Save Session to Backend",
+                    type="primary",
+                    width="stretch",
+                    icon=":material/cloud_upload:",
+                    key="btn_upload_eeg_backend",
+                ):
+                    with st.spinner("Uploading and preprocessing EEG CSV..."):
+                        upload_resp = upload_eeg_csv(
+                            file_bytes=csv_meta.get("raw_bytes", b""),
+                            filename=csv_meta.get("filename", "eeg_upload.csv"),
+                            patient_id=upload_patient_id,
+                            sampling_frequency=sampling_frequency,
+                            selected_channels=selected_channels,
+                            time_column=csv_meta.get("time_column"),
+                            missing_strategy=csv_meta.get("missing_strategy", "interpolate"),
+                        )
+                    if upload_resp.get("ok") and isinstance(upload_resp.get("data"), dict):
+                        up_data = upload_resp["data"]
+                        st.session_state["last_uploaded_session_id"] = up_data.get("session_id")
+                        st.success(
+                            f"Uploaded `{up_data.get('file_name')}` — Session ID: `{up_data.get('session_id')}`, "
+                            f"Samples: {up_data.get('sample_count'):,}, Status: `{up_data.get('upload_status')}`.",
+                            icon=":material/check_circle:",
+                        )
+                    else:
+                        render_backend_error_notice(upload_resp, "Backend EEG upload failed")
+
+            with act_col2:
+                if st.button(
+                    "Run ML Seizure Prediction",
+                    width="stretch",
+                    icon=":material/psychology:",
+                    key="btn_predict_eeg_backend",
+                ):
+                    session_id = st.session_state.get("last_uploaded_session_id")
+                    direct_signal = None
+                    direct_channels = None
+                    if session_id is None:
+                        direct_signal, direct_channels = _build_direct_prediction_signal(
+                            csv_meta.get("df"),
+                            selected_channels,
+                            plot_df,
+                            signal_col,
+                            csv_meta.get("missing_strategy", "interpolate"),
+                        )
+                    with st.spinner("Running seizure detection inference..."):
+                        pred_resp = predict_eeg(
+                            session_id=session_id,
+                            patient_id=upload_patient_id,
+                            signal=direct_signal,
+                            channel_names=direct_channels,
+                            sampling_frequency=sampling_frequency,
+                            missing_strategy=csv_meta.get("missing_strategy", "interpolate"),
+                        )
+                    if pred_resp.get("ok") and isinstance(pred_resp.get("data"), dict):
+                        _render_backend_prediction_outcome(pred_resp["data"])
+                    else:
+                        render_backend_error_notice(pred_resp, "Backend prediction failed")
+
+    with st.container(border=True):
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.subheader("Uploaded EEG Sessions (Supabase PostgreSQL)", icon=":material/table_view:")
+            st.badge("REAL SESSIONS", icon=":material/database:", color="blue")
+
+        with st.spinner("Loading uploaded EEG sessions..."):
+            sessions_resp = fetch_sessions(limit=25)
+        if sessions_resp.get("ok") and isinstance(sessions_resp.get("data"), dict):
+            sessions = sessions_resp["data"].get("sessions", [])
+            if sessions:
+                sess_df = pd.DataFrame(
+                    [
+                        {
+                            "Session ID": s.get("id"),
+                            "File Name": s.get("file_name"),
+                            "Samples": s.get("sample_count"),
+                            "Channels": s.get("channel_count"),
+                            "Channel Names": ", ".join(s.get("channel_names") or []),
+                            "Sampling Hz": s.get("sampling_frequency"),
+                            "Signal Quality": s.get("signal_quality"),
+                            "Status": s.get("upload_status"),
+                            "Created At": s.get("created_at"),
+                        }
+                        for s in sessions
+                    ]
+                )
+                st.dataframe(sess_df, width="stretch", hide_index=True)
+
+                session_ids = [str(s.get("id")) for s in sessions if s.get("id")]
+                if session_ids:
+                    sel_col, btn_col = st.columns([3, 1], vertical_alignment="bottom")
+                    with sel_col:
+                        selected_sid = st.selectbox(
+                            "Select stored session to run prediction",
+                            options=session_ids,
+                            key="stored_session_predict_id",
+                        )
+                    with btn_col:
+                        if st.button(
+                            "Predict Session",
+                            width="stretch",
+                            key="btn_predict_stored_session",
+                            icon=":material/play_arrow:",
+                        ):
+                            with st.spinner("Running prediction on stored session..."):
+                                pred_resp = predict_eeg(session_id=selected_sid)
+                            if pred_resp.get("ok") and isinstance(pred_resp.get("data"), dict):
+                                _render_backend_prediction_outcome(pred_resp["data"])
+                            else:
+                                render_backend_error_notice(pred_resp, "Stored session prediction failed")
+            else:
+                st.caption("No uploaded sessions found in PostgreSQL yet.")
+        else:
+            render_backend_error_notice(sessions_resp, "Live session history unavailable")
 
 
 def reset_demo_alerts_state() -> None:
@@ -703,11 +1075,86 @@ def render_caregiver_alert_status_panel(
             m3.metric("Alert Action", "Request Human Review", border=True)
 
 
+def render_real_caregiver_alerts_section() -> None:
+    """Render persisted caregiver alerts from the FastAPI backend / Supabase PostgreSQL."""
+    with st.container(border=True):
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.subheader("Real Caregiver Alert History (Backend / PostgreSQL)", icon=":material/notifications:")
+            st.badge("REAL BACKEND ALERTS", icon=":material/database:", color="blue")
+
+        st.caption(
+            "Persisted alerts are created strictly for actual `SEIZURE ALERT` predictions from "
+            "trained model inference. No external SMS, WhatsApp, or emergency calls are dispatched."
+        )
+
+        with st.spinner("Loading caregiver alert history..."):
+            alerts_resp = fetch_alerts(limit=100, include_demo=False)
+        if not alerts_resp.get("ok") or not isinstance(alerts_resp.get("data"), dict):
+            render_backend_error_notice(alerts_resp, "Backend alert history unavailable")
+            return
+
+        real_alerts = alerts_resp["data"].get("alerts", [])
+        if not real_alerts:
+            st.info(
+                "No real SEIZURE ALERT notifications recorded in PostgreSQL yet.",
+                icon=":material/notifications_off:",
+            )
+            return
+
+        real_df = pd.DataFrame(
+            [
+                {
+                    "Alert ID": a.get("id"),
+                    "Prediction ID": a.get("prediction_id"),
+                    "Session ID": a.get("session_id"),
+                    "Label": a.get("prediction_label"),
+                    "Severity": a.get("severity"),
+                    "Status": a.get("alert_status"),
+                    "Timestamp": a.get("alert_timestamp") or a.get("created_at"),
+                    "Message": a.get("message"),
+                }
+                for a in real_alerts
+            ]
+        )
+        st.dataframe(real_df, width="stretch", hide_index=True)
+
+        active_real_ids = [
+            str(a.get("id"))
+            for a in real_alerts
+            if a.get("id") and a.get("alert_status") == "Active"
+        ]
+        if active_real_ids:
+            col_a, col_b, col_c = st.columns([2.5, 1.5, 1], vertical_alignment="bottom")
+            with col_a:
+                target_id = st.selectbox(
+                    "Select active real alert ID",
+                    options=active_real_ids,
+                    key="real_alert_select_id",
+                )
+            with col_b:
+                new_status = st.selectbox(
+                    "New status",
+                    options=["Acknowledged", "Resolved"],
+                    key="real_alert_new_status",
+                )
+            with col_c:
+                if st.button("Update Alert", type="primary", width="stretch", key="btn_update_real_alert"):
+                    with st.spinner("Updating caregiver alert status..."):
+                        upd = update_alert_status(target_id, new_status)
+                    if upd.get("ok"):
+                        st.success(f"Alert `{target_id}` updated to `{new_status}`.")
+                        st.rerun()
+                    else:
+                        render_backend_error_notice(upd, "Alert status update failed")
+
+
 def render_caregiver_alerts_page(
     active_status: str = "NORMAL",
     is_demo: bool = True,
 ) -> None:
-    """Render the Caregiver Alerts triage and acknowledgment view using active prediction state."""
+    """Render real backend alert history alongside the existing DEMO triage simulation."""
+    render_real_caregiver_alerts_section()
+
     header_col, reset_col = st.columns([3, 1], vertical_alignment="center")
     with header_col:
         st.subheader("Caregiver Alerts & Triage (DEMO)", icon=":material/notifications_active:")
@@ -828,8 +1275,489 @@ def render_two_hour_risk_page(is_demo: bool = True) -> None:
 
 
 def render_model_performance_page() -> None:
-    """Render the Model Performance Metrics page via the reusable component."""
+    """Render backend /model-status telemetry and the Model Performance Metrics page."""
+    with st.spinner("Checking backend model status..."):
+        status_resp = fetch_model_status()
+    with st.container(border=True):
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.subheader("Backend ML Model Status (`/model-status`)", icon=":material/hub:")
+            if status_resp.get("ok") and isinstance(status_resp.get("data"), dict):
+                ms = status_resp["data"]
+                is_ready = bool(ms.get("prediction_available", False))
+                st.badge(
+                    "MODEL READY" if is_ready else f"STATUS: {ms.get('status', 'not_configured').upper()}",
+                    icon=":material/check_circle:" if is_ready else ":material/info:",
+                    color="green" if is_ready else "orange",
+                )
+            else:
+                st.badge("BACKEND OFFLINE", icon=":material/cloud_off:", color="gray")
+
+        if status_resp.get("ok") and isinstance(status_resp.get("data"), dict):
+            ms = status_resp["data"]
+            c1, c2, c3, c4 = st.columns(4)
+            c1.metric("Prediction Available", str(bool(ms.get("prediction_available", False))), border=True)
+            c2.metric("Status", str(ms.get("status", "not_configured")), border=True)
+            c3.metric("Model Type", str(ms.get("model_type") or "Not configured"), border=True)
+            c4.metric(
+                "Target Sampling Hz",
+                str(ms.get("sampling_frequency") or "Not configured"),
+                border=True,
+            )
+            if ms.get("error"):
+                st.warning(str(ms["error"]), icon=":material/warning:")
+        else:
+            render_backend_error_notice(status_resp, "Backend model status unavailable")
+
     render_model_performance_section()
+
+
+def render_two_hour_seizure_risk_page() -> None:
+    """Render the 2-Hour Seizure Risk forecasting research prototype page."""
+    st.subheader("2-Hour Seizure Risk Forecasting (Research Prototype)", icon=":material/schedule:")
+    st.info(
+        "**Research Prototype Disclaimer:** 2-hour-ahead forecasting estimates whether EEG patterns "
+        "reflect elevated or lower seizure risk over the **next 120 minutes** from the end of the "
+        "analysed EEG window. It does **not** diagnose epilepsy or guarantee whether a seizure will occur.",
+        title="120-Minute Horizon — Research Use Only",
+        icon=":material/science:",
+    )
+
+    with st.spinner("Checking forecasting model availability..."):
+        status_resp = fetch_forecast_model_status()
+
+    forecast_available = False
+    forecast_status = "model_not_trained"
+    forecast_note = "A validated forecasting model is not available."
+    model_info: dict = {}
+
+    if status_resp.get("ok") and isinstance(status_resp.get("data"), dict):
+        model_info = status_resp["data"]
+        forecast_available = bool(model_info.get("forecast_available", False))
+        forecast_status = str(model_info.get("status", "model_not_trained"))
+        forecast_note = str(model_info.get("message") or forecast_note)
+
+    with st.container(border=True):
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.markdown("**Forecast Model Availability (`/forecast/model-status`)**")
+            st.badge(
+                "MODEL READY" if forecast_available else "MODEL NOT TRAINED",
+                icon=":material/check_circle:" if forecast_available else ":material/block:",
+                color="green" if forecast_available else "orange",
+            )
+
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Forecast Available", str(forecast_available), border=True)
+        c2.metric("Status", forecast_status, border=True)
+        c3.metric("Forecast Horizon", f"{model_info.get('forecast_horizon_minutes', 120)} min", border=True)
+        c4.metric("Model Version", str(model_info.get("model_version") or "Not trained"), border=True)
+
+        if not forecast_available:
+            st.warning(
+                f"{forecast_note} Train a genuine forecasting model with `python -m ml.train_forecasting` "
+                "using continuous annotated EEG recordings (e.g., CHB-MIT). No synthetic risk scores are shown.",
+                title="Forecasting Model Not Trained",
+                icon=":material/info:",
+            )
+
+    # Early Seizure Warning (120-Minute EDF Pipeline: POST /predict-early-seizure)
+    with st.container(border=True):
+        st.markdown("**Early Seizure Warning — 120-Minute EDF Analysis (`POST /predict-early-seizure`)**")
+        st.caption(
+            "NeuroMitra is an experimental research prototype. "
+            "It is not clinically validated and does not replace professional medical care."
+        )
+        with st.spinner("Checking 120-minute EDF early-warning model status..."):
+            ew_status_resp = fetch_early_warning_model_status()
+
+        ew_avail = False
+        ew_status_key = "model_not_trained"
+        ew_msg = "2-hour early seizure warning model has not been trained yet."
+        if ew_status_resp.get("ok") and isinstance(ew_status_resp.get("data"), dict):
+            ew_info = ew_status_resp["data"]
+            ew_avail = bool(ew_info.get("model_available", False))
+            ew_status_key = str(ew_info.get("model_status", "model_not_trained"))
+            ew_msg = str(ew_info.get("message") or ew_msg)
+
+        st.badge(
+            "EDF MODEL READY" if ew_avail else f"UNAVAILABLE ({ew_status_key})",
+            icon=":material/check_circle:" if ew_avail else ":material/block:",
+            color="green" if ew_avail else "gray",
+        )
+        if not ew_avail:
+            st.info(ew_msg, icon=":material/info:")
+
+        ew_file = st.file_uploader(
+            "Upload CHB-MIT EDF recording (.edf) for 2-hour early warning",
+            type=["edf"],
+            key="ew_edf_uploader",
+        )
+        if st.button(
+            "Estimate 2-Hour Early Warning Risk",
+            disabled=ew_file is None,
+            icon=":material/health_and_safety:",
+            key="btn_run_early_warning_edf",
+        ):
+            with st.spinner("Analyzing EDF recording for 120-minute early seizure warning..."):
+                ew_resp = predict_early_seizure_edf(
+                    file_bytes=ew_file.getvalue(),
+                    filename=ew_file.name,
+                )
+            st.session_state["latest_ew_result"] = ew_resp
+
+        ew_resp_state = st.session_state.get("latest_ew_result")
+        if isinstance(ew_resp_state, dict):
+            ew_data = ew_resp_state.get("data") if isinstance(ew_resp_state.get("data"), dict) else {}
+            if ew_resp_state.get("ok") and ew_data.get("success"):
+                risk_lvl = ew_data.get("risk_level")
+                is_demo = bool(ew_data.get("demo_model"))
+                if is_demo or risk_lvl == "elevated":
+                    st.warning(
+                        f"**Elevated Risk / Experimental Notice** — Score: `{ew_data.get('risk_score')}` "
+                        f"(Threshold: `{ew_data.get('threshold')}`, Horizon: `{ew_data.get('prediction_horizon_minutes', 120)} min`). "
+                        f"{ew_data.get('warning_message', '')}",
+                        icon=":material/warning:",
+                    )
+                else:
+                    st.success(
+                        f"**Low Risk** — No elevated preictal risk pattern detected. Score: `{ew_data.get('risk_score')}` "
+                        f"(Threshold: `{ew_data.get('threshold')}`, Horizon: `{ew_data.get('prediction_horizon_minutes', 120)} min`).",
+                        icon=":material/check_circle:",
+                    )
+                st.caption(
+                    f"Validation: `{ew_data.get('validation_summary', 'Not clinically validated')}` | "
+                    f"Clinically validated: `{ew_data.get('is_clinically_validated', False)}`"
+                )
+            else:
+                err_msg = (
+                    ew_data.get("message")
+                    or ew_data.get("error")
+                    or ew_resp_state.get("error")
+                    or "Prediction unavailable."
+                )
+                st.info(
+                    f"**Prediction Unavailable** (`{ew_data.get('status', 'prediction_unavailable')}`): {err_msg}",
+                    icon=":material/info:",
+                )
+
+    # Forecast input: either upload CSV or select a stored session
+    with st.container(border=True):
+        st.markdown("**Run 2-Hour Forecast Analysis**")
+        input_mode = st.segmented_control(
+            "EEG input source",
+            options=["Upload EEG CSV", "Stored EEG Session"],
+            default="Upload EEG CSV",
+            key="forecast_input_mode",
+        )
+
+        forecast_result = None
+        if input_mode == "Upload EEG CSV":
+            fc_file = st.file_uploader(
+                "Upload EEG CSV for 2-hour risk forecasting",
+                type=["csv"],
+                key="forecast_csv_uploader",
+            )
+            fc1, fc2 = st.columns(2)
+            with fc1:
+                fc_sfreq = st.number_input(
+                    "Sampling frequency (Hz, required for forecasting)",
+                    min_value=1.0,
+                    max_value=4096.0,
+                    value=128.0,
+                    step=1.0,
+                    key="forecast_csv_sfreq",
+                )
+            with fc2:
+                fc_patient = st.text_input(
+                    "Optional Patient ID",
+                    placeholder="e.g., chb01",
+                    key="forecast_patient_id",
+                )
+
+            if fc_file is not None:
+                parsed_fc, fc_err = parse_uploaded_eeg_csv(fc_file)
+                if fc_err is not None:
+                    st.error(fc_err, icon=":material/error:")
+                elif parsed_fc is not None:
+                    num_cols = parsed_fc.select_dtypes(include="number").columns.tolist()
+                    if num_cols:
+                        preview_sig = parsed_fc[num_cols[0]].dropna().head(500).reset_index(drop=True)
+                        fig_fc = create_eeg_waveform_figure(
+                            pd.DataFrame({"Sample": range(len(preview_sig)), num_cols[0]: preview_sig}),
+                            x_col="Sample",
+                            y_col=num_cols[0],
+                            title=f"Historical EEG Input ({num_cols[0]}) — Preceding 120-Min Horizon",
+                            x_label="Sample Index (Historical Window)",
+                            y_label=num_cols[0],
+                            line_color="#2563EB",
+                        )
+                        st.plotly_chart(fig_fc, width="stretch")
+
+                if st.button(
+                    "Run 2-Hour Forecast Analysis",
+                    type="primary",
+                    disabled=fc_file is None,
+                    icon=":material/query_stats:",
+                    key="btn_run_forecast_csv",
+                ):
+                    with st.spinner("Running 2-hour forecasting analysis..."):
+                        resp = upload_and_predict_forecast(
+                            file_bytes=fc_file.getvalue(),
+                            filename=fc_file.name,
+                            sampling_frequency=float(fc_sfreq),
+                            patient_id=fc_patient.strip() or None,
+                        )
+                    if resp.get("ok") and isinstance(resp.get("data"), dict):
+                        forecast_result = resp["data"]
+                    else:
+                        render_backend_error_notice(resp, "Forecast analysis failed")
+        else:
+            with st.spinner("Loading stored EEG sessions..."):
+                sess_resp = fetch_sessions(limit=25)
+            if sess_resp.get("ok") and isinstance(sess_resp.get("data"), dict):
+                sessions = sess_resp["data"].get("sessions", [])
+                sids = [str(s["id"]) for s in sessions if s.get("id")]
+                if sids:
+                    sel_sid = st.selectbox("Select stored session", options=sids, key="forecast_session_id")
+                    if st.button(
+                        "Forecast Selected Session",
+                        type="primary",
+                        icon=":material/query_stats:",
+                        key="btn_run_forecast_session",
+                    ):
+                        with st.spinner("Running 2-hour forecast on stored session..."):
+                            resp = predict_forecast(session_id=sel_sid)
+                        if resp.get("ok") and isinstance(resp.get("data"), dict):
+                            forecast_result = resp["data"]
+                        else:
+                            render_backend_error_notice(resp, "Session forecast failed")
+                else:
+                    st.caption("No stored EEG sessions found yet.")
+            else:
+                render_backend_error_notice(sess_resp, "Stored sessions unavailable")
+
+        if isinstance(forecast_result, dict):
+            st.session_state["latest_forecast_result"] = forecast_result
+
+        active_fc = st.session_state.get("latest_forecast_result")
+        if isinstance(active_fc, dict):
+            st.divider()
+            st.markdown("**Latest Forecast Result**")
+            r1, r2, r3, r4 = st.columns(4)
+            r1.metric("Forecast Status", str(active_fc.get("forecast_status", "MODEL_UNAVAILABLE")), border=True)
+            r2.metric("Horizon", f"{active_fc.get('forecast_horizon_minutes', 120)} min", border=True)
+            score_val = active_fc.get("model_score")
+            r3.metric("Model Score", f"{score_val:.3f}" if isinstance(score_val, (int, float)) else "Not available", border=True)
+            sq = active_fc.get("signal_quality") or {}
+            r4.metric("Signal Quality", str(sq.get("quality") or "Not evaluated"), border=True)
+
+            if active_fc.get("uncertainty"):
+                st.caption(f"Uncertainty note: {active_fc['uncertainty']}")
+            if active_fc.get("alert_created"):
+                st.warning(
+                    f"Caregiver alert record created in PostgreSQL (Alert ID: `{active_fc.get('alert_id')}`, "
+                    "database record only — no external SMS/email dispatched).",
+                    icon=":material/notifications_active:",
+                )
+            if isinstance(active_fc.get("feature_summary"), dict):
+                with st.expander("Extracted Causal EEG Features (Latest Analysis Window)"):
+                    feat_df = pd.DataFrame(
+                        [{"Feature": k, "Value": v} for k, v in active_fc["feature_summary"].items()]
+                    )
+                    st.dataframe(feat_df, width="stretch", hide_index=True)
+
+            st.caption(
+                "Timeline distinction: **Historical EEG Data** → **Current Analysis Window** → "
+                "**Next 120 Minutes (Forecast Horizon — future EEG signals are unknown)**."
+            )
+
+    # Forecast History
+    with st.container(border=True):
+        st.subheader("Forecast History (Supabase PostgreSQL)", icon=":material/history:")
+        with st.spinner("Loading forecast history..."):
+            hist_resp = fetch_forecast_history(limit=25)
+        if hist_resp.get("ok") and isinstance(hist_resp.get("data"), dict):
+            rows = hist_resp["data"].get("forecasts", [])
+            if rows:
+                st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+            else:
+                st.caption("No 2-hour seizure forecasts recorded yet.")
+        else:
+            render_backend_error_notice(hist_resp, "Forecast history unavailable")
+
+
+def render_patients_page() -> None:
+    """Render Patient Registration, Profile, Update/Delete, and Patient EEG History."""
+    st.subheader("Patient Management & Clinical History", icon=":material/personal_injury:")
+
+    with st.expander("Register New Patient", icon=":material/person_add:", expanded=False):
+        with st.form("register_patient_form"):
+            r1, r2, r3 = st.columns(3)
+            with r1:
+                p_code = st.text_input("Patient Code *", placeholder="e.g., PT-1001")
+                p_age = st.number_input("Age", min_value=0, max_value=130, value=30, step=1)
+            with r2:
+                p_name = st.text_input("Full Name *", placeholder="e.g., Aarav Sharma")
+                p_gender = st.selectbox("Gender", options=["Prefer not to say", "Female", "Male", "Other"])
+            with r3:
+                p_contact = st.text_input("Contact Number", placeholder="+91-...")
+                p_cg_name = st.text_input("Caregiver Name", placeholder="e.g., Meera Sharma")
+
+            p_cg_contact = st.text_input("Caregiver Contact", placeholder="+91-...")
+            p_med_hist = st.text_area("Medical History", placeholder="Relevant neurological or clinical notes")
+            p_sz_hist = st.text_area("Seizure History", placeholder="Baseline seizure frequency or type")
+            reg_submitted = st.form_submit_button("Register Patient", type="primary", width="stretch")
+
+        if reg_submitted:
+            if not p_code.strip() or not p_name.strip():
+                st.error("Patient Code and Full Name are required.", icon=":material/error:")
+            else:
+                with st.spinner("Registering patient..."):
+                    res = create_patient(
+                        {
+                            "patient_code": p_code.strip(),
+                            "full_name": p_name.strip(),
+                            "age": int(p_age),
+                            "gender": p_gender,
+                            "contact_number": p_contact.strip() or None,
+                            "medical_history": p_med_hist.strip() or None,
+                            "seizure_history": p_sz_hist.strip() or None,
+                            "caregiver_name": p_cg_name.strip() or None,
+                            "caregiver_contact": p_cg_contact.strip() or None,
+                        }
+                    )
+                if res.get("ok") and isinstance(res.get("data"), dict):
+                    created_p = res["data"].get("patient", {})
+                    st.session_state["active_patient_id"] = created_p.get("id")
+                    st.success(f"Registered patient `{created_p.get('patient_code')}`.", icon=":material/check_circle:")
+                    st.rerun()
+                else:
+                    render_backend_error_notice(res, "Patient registration failed")
+
+    with st.spinner("Loading registered patients..."):
+        list_resp = fetch_patients(limit=100)
+
+    if not list_resp.get("ok") or not isinstance(list_resp.get("data"), dict):
+        render_backend_error_notice(list_resp, "Patient list unavailable")
+        return
+
+    patients = list_resp["data"].get("patients", [])
+    if not patients:
+        st.info("No registered patients found yet. Use **Register New Patient** above to add one.", icon=":material/info:")
+        return
+
+    patient_map = {
+        f"{p.get('patient_code', '')} — {p.get('full_name', '')}": p
+        for p in patients
+        if p.get("id")
+    }
+    labels = list(patient_map.keys())
+    active_id = st.session_state.get("active_patient_id")
+    default_idx = 0
+    for idx, lbl in enumerate(labels):
+        if active_id and str(patient_map[lbl].get("id")) == str(active_id):
+            default_idx = idx
+            break
+
+    selected_label = st.selectbox("Select Active Patient", options=labels, index=default_idx, key="patient_selector_box")
+    selected_patient = patient_map[selected_label]
+    selected_pid = str(selected_patient["id"])
+    st.session_state["active_patient_id"] = selected_pid
+
+    with st.spinner("Loading patient profile and EEG records..."):
+        detail_resp = fetch_patient_detail(selected_pid)
+
+    if not detail_resp.get("ok") or not isinstance(detail_resp.get("data"), dict):
+        render_backend_error_notice(detail_resp, "Could not load patient profile")
+        return
+
+    detail = detail_resp["data"]
+    prof = detail.get("patient", selected_patient)
+    sessions = detail.get("eeg_sessions", [])
+    predictions = detail.get("prediction_history", [])
+    forecasts = detail.get("seizure_forecasts", [])
+    alerts = detail.get("caregiver_alerts", [])
+
+    with st.container(border=True):
+        st.markdown(f"### {prof.get('full_name')} (`{prof.get('patient_code')}`)")
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Age", str(prof.get("age") if prof.get("age") is not None else "—"), border=True)
+        m2.metric("Gender", str(prof.get("gender") or "—"), border=True)
+        m3.metric("EEG Sessions", str(len(sessions)), border=True)
+        m4.metric("Caregiver Alerts", str(len(alerts)), border=True)
+
+        c_left, c_right = st.columns(2)
+        with c_left:
+            st.write(f"**Contact:** {prof.get('contact_number') or '—'}")
+            st.write(f"**Medical History:** {prof.get('medical_history') or '—'}")
+        with c_right:
+            st.write(f"**Caregiver:** {prof.get('caregiver_name') or '—'} ({prof.get('caregiver_contact') or '—'})")
+            st.write(f"**Seizure History:** {prof.get('seizure_history') or '—'}")
+
+        with st.expander("Edit or Delete Patient Profile", icon=":material/edit:"):
+            with st.form(f"edit_patient_form_{selected_pid}"):
+                e1, e2 = st.columns(2)
+                with e1:
+                    e_name = st.text_input("Full Name", value=str(prof.get("full_name") or ""))
+                    e_contact = st.text_input("Contact Number", value=str(prof.get("contact_number") or ""))
+                    e_med = st.text_area("Medical History", value=str(prof.get("medical_history") or ""))
+                with e2:
+                    e_cg = st.text_input("Caregiver Name", value=str(prof.get("caregiver_name") or ""))
+                    e_cg_contact = st.text_input("Caregiver Contact", value=str(prof.get("caregiver_contact") or ""))
+                    e_sz = st.text_area("Seizure History", value=str(prof.get("seizure_history") or ""))
+                upd_btn = st.form_submit_button("Save Changes", type="primary")
+
+            if upd_btn:
+                with st.spinner("Updating patient profile..."):
+                    upd_res = update_patient(
+                        selected_pid,
+                        {
+                            "full_name": e_name.strip(),
+                            "contact_number": e_contact.strip() or None,
+                            "medical_history": e_med.strip() or None,
+                            "caregiver_name": e_cg.strip() or None,
+                            "caregiver_contact": e_cg_contact.strip() or None,
+                            "seizure_history": e_sz.strip() or None,
+                        },
+                    )
+                if upd_res.get("ok"):
+                    st.success("Patient profile updated.", icon=":material/check_circle:")
+                    st.rerun()
+                else:
+                    render_backend_error_notice(upd_res, "Patient update failed")
+
+            if st.button("Delete Patient", icon=":material/delete:", key=f"del_pat_{selected_pid}"):
+                with st.spinner("Deleting patient..."):
+                    del_res = delete_patient(selected_pid)
+                if del_res.get("ok"):
+                    st.session_state["active_patient_id"] = None
+                    st.success("Patient deleted.")
+                    st.rerun()
+                else:
+                    render_backend_error_notice(del_res, "Patient deletion failed")
+
+    tab_sess, tab_pred, tab_fc, tab_al = st.tabs(
+        ["EEG Session History", "Prediction History", "2-Hour Forecasts", "Caregiver Alerts"]
+    )
+    with tab_sess:
+        if sessions:
+            st.dataframe(pd.DataFrame(sessions), width="stretch", hide_index=True)
+        else:
+            st.caption("No EEG sessions linked to this patient yet.")
+    with tab_pred:
+        if predictions:
+            st.dataframe(pd.DataFrame(predictions), width="stretch", hide_index=True)
+        else:
+            st.caption("No seizure-detection predictions recorded for this patient yet.")
+    with tab_fc:
+        if forecasts:
+            st.dataframe(pd.DataFrame(forecasts), width="stretch", hide_index=True)
+        else:
+            st.caption("No 2-hour seizure forecasts recorded for this patient yet.")
+    with tab_al:
+        if alerts:
+            st.dataframe(pd.DataFrame(alerts), width="stretch", hide_index=True)
+        else:
+            st.caption("No caregiver alerts recorded for this patient yet.")
 
 
 def main() -> None:
@@ -923,8 +1851,55 @@ def main() -> None:
         "search_query": search_query.strip(),
     }
 
+    is_demo = bool(sidebar_state["is_demo"])
+    with st.sidebar:
+        st.divider()
+        st.subheader("Backend Status", icon=":material/dns:")
+        health_resp = fetch_health()
+        if health_resp.get("ok") and isinstance(health_resp.get("data"), dict):
+            h = health_resp["data"]
+            db_state = h.get("database", {}).get("status", "unknown")
+            model_state = h.get("model", {}).get("status", "not_configured")
+            st.caption(f"API: `online` • DB: `{db_state}` • Model: `{model_state}`")
+        else:
+            st.caption("API: `offline` (start FastAPI backend to enable persistence & inference)")
+        if is_demo:
+            active_status = st.radio(
+                "Simulate segment status",
+                options=list(STATUS_OPTIONS),
+                key="demo_segment_status",
+                help="Switch between NORMAL, SEIZURE ALERT, and UNCERTAIN to test all dashboard states.",
+            )
+        else:
+            latest_pred = st.session_state.get("latest_backend_prediction")
+            if (
+                isinstance(latest_pred, dict)
+                and latest_pred.get("prediction_available")
+                and latest_pred.get("prediction_label") in STATUS_OPTIONS
+            ):
+                active_status = latest_pred["prediction_label"]
+            else:
+                active_status = "NORMAL"
+
+    filtered_df = load_sample_data(30)
+
     if page == "Overview":
-        render_overview_view(ctx)
+        render_overview_page(
+            filtered_df,
+            False,
+            active_status=active_status,
+            is_demo=is_demo,
+        )
+    elif page == "Patients":
+        render_patients_page()
+    elif page == "EEG Monitoring":
+        render_eeg_monitoring_page(active_status=active_status, is_demo=is_demo)
+    elif page == "Caregiver Alerts":
+        render_caregiver_alerts_page(active_status=active_status, is_demo=is_demo)
+    elif page == "Model Performance":
+        render_model_performance_page()
+    elif page == "2-Hour Seizure Risk":
+        render_two_hour_risk_page(is_demo=is_demo)
     elif page == "Live EEG Monitor":
         render_live_monitor_view(ctx)
     elif page == "2 Hours Before Detection":

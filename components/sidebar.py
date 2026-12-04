@@ -9,6 +9,11 @@ from mock_data import get_patients_catalog
 
 NAV_PAGES = [
     "Overview",
+    "Patients",
+    "EEG Monitoring",
+    "Caregiver Alerts",
+    "Model Performance",
+    "2-Hour Seizure Risk",
     "Live EEG Monitor",
     "2 Hours Before Detection",
     "Performance & Evaluation",
