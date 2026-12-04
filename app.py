@@ -1279,6 +1279,34 @@ def render_caregiver_alerts_page(
             st.success("All DEMO alerts in the simulated queue have been acknowledged.", icon=":material/verified:")
 
 
+
+def render_two_hour_risk_page(is_demo: bool = True) -> None:
+    """Display the 2-hour seizure-risk warning dashboard."""
+    st.subheader("Seizure Risk in the Next 2 Hours")
+
+    if is_demo:
+        st.warning("DEMO MODE — No validated 2-hour seizure prediction.")
+    else:
+        st.info("Live API integration is pending.")
+
+    st.caption("A risk warning is different from detecting an ongoing seizure.")
+
+    col1, col2 = st.columns(2)
+    col1.metric("2-Hour Seizure Risk", "Unavailable")
+    col2.metric("Forecast Horizon", "2 Hours")
+
+    st.warning("Prediction unavailable")
+    st.info("EEG data freshness: Waiting for EEG timestamp")
+    st.caption("Prediction timestamp: Not available")
+    st.info("No live caregiver notifications connected.")
+
+    st.subheader("Safety Information")
+    st.caption(
+        "This prototype does not diagnose seizures or guarantee advance "
+        "warnings. Do not use it for medical decisions or emergency response."
+    )
+
+
 def render_model_performance_page() -> None:
     """Render backend /model-status telemetry and the Model Performance Metrics page."""
     with st.spinner("Checking backend model status..."):
@@ -1885,7 +1913,7 @@ def main() -> None:
     elif page == "Model Performance":
         render_model_performance_page()
     elif page == "2-Hour Seizure Risk":
-        render_two_hour_seizure_risk_page()
+        render_two_hour_risk_page(is_demo=is_demo)
 
 
 if __name__ == "__main__":

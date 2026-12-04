@@ -6,10 +6,10 @@ venv/
 .venv/
 __pycache__/
 *.pyc
-
 *.edf
 *.csv
 *.zip
+*.pkl
 
 .DS_Store
 .pytest_cache/

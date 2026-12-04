@@ -1,0 +1,76 @@
+Windows: 142573
+Features: 21
+Patients: 18
+Seizure windows: 4878
+Fold 1 completed
+Fold 2 completed
+Fold 3 completed
+Fold 4 completed
+Fold 5 completed
+
+ROC-AUC: 0.7979
+PR-AUC: 0.0944
+
+===== Threshold: 0.1 =====
+[[108449  29246]
+ [  1841   3037]]
+              precision    recall  f1-score   support
+
+           0       0.98      0.79      0.87    137695
+           1       0.09      0.62      0.16      4878
+
+    accuracy                           0.78    142573
+   macro avg       0.54      0.71      0.52    142573
+weighted avg       0.95      0.78      0.85    142573
+
+
+===== Threshold: 0.2 =====
+[[119244  18451]
+ [  2772   2106]]
+              precision    recall  f1-score   support
+
+           0       0.98      0.87      0.92    137695
+           1       0.10      0.43      0.17      4878
+
+    accuracy                           0.85    142573
+   macro avg       0.54      0.65      0.54    142573
+weighted avg       0.95      0.85      0.89    142573
+
+
+===== Threshold: 0.3 =====
+[[124597  13098]
+ [  3234   1644]]
+              precision    recall  f1-score   support
+
+           0       0.97      0.90      0.94    137695
+           1       0.11      0.34      0.17      4878
+
+    accuracy                           0.89    142573
+   macro avg       0.54      0.62      0.55    142573
+weighted avg       0.95      0.89      0.91    142573
+
+
+===== Threshold: 0.4 =====
+[[127943   9752]
+ [  3528   1350]]
+              precision    recall  f1-score   support
+
+           0       0.97      0.93      0.95    137695
+           1       0.12      0.28      0.17      4878
+
+    accuracy                           0.91    142573
+   macro avg       0.55      0.60      0.56    142573
+weighted avg       0.94      0.91      0.92    142573
+
+
+===== Threshold: 0.5 =====
+[[129962   7733]
+ [  3763   1115]]
+              precision    recall  f1-score   support
+
+           0       0.97      0.94      0.96    137695
+           1       0.13      0.23      0.16      4878
+
+    accuracy                           0.92    142573
+   macro avg       0.55      0.59      0.56    142573
+weighted avg       0.94      0.92      0.93    142573
