@@ -1,4 +1,4 @@
-"""NeuroMitra - Clinical Healthcare Dashboard (Streamlit Frontend)."""
+"""NeuroMitra - Clinical EEG Seizure Detection & Caregiver Alert System (Streamlit)."""
 
 import io
 
@@ -6,79 +6,46 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from components.auth import render_login_page
+from backend.database import init_db
+from components.auth import logout, render_login_page
 from components.charts import (
     create_eeg_waveform_figure,
     create_readiness_gauge,
     create_trend_chart,
     create_waveform_chart,
 )
-from components.prediction_panel import render_prediction_results_panel
 from components.model_performance import render_model_performance_section
+from components.prediction_panel import render_prediction_results_panel
 from components.sidebar import render_sidebar
 from components.status_cards import STATUS_OPTIONS, display_status_card
+from components.ui_kit import inject_theme_css, page_header
+from components.views_primary import (
+    render_live_monitor_view,
+    render_model_insights_view,
+    render_overview_view,
+    render_performance_view,
+    render_two_hours_view,
+)
+from components.views_secondary import (
+    render_alerts_caregiver_view,
+    render_data_pipeline_view,
+    render_settings_about_view,
+    render_signal_quality_view,
+)
+from mock_data import get_initial_alerts, get_uncertain_segments
 
 # 1. Configure the page (must be the first Streamlit command)
 st.set_page_config(
-    page_title="NeuroMitra | Clinical Wellness & EEG Dashboard",
+    page_title="NeuroMitra | EEG Seizure Monitoring Dashboard",
     page_icon=":material/neurology:",
     layout="wide",
+    initial_sidebar_state="auto",
 )
 
 
 def apply_custom_css() -> None:
-    """Apply minimal, keyed CSS accents on top of the native Streamlit theme."""
-    st.html(
-        """
-        <style>
-        .st-key-hero_banner {
-            background-color: #FFFFFF;
-            border-left: 6px solid #2563EB;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
-        }
-        .st-key-hero_banner h1 {
-            color: #0B192C;
-            margin-bottom: 0.25rem;
-        }
-        .st-key-hero_banner p {
-            color: #334155;
-        }
-        .st-key-status_card_normal_active {
-            background-color: #F0FDF4;
-            border: 2px solid #16A34A;
-        }
-        .st-key-status_card_seizure_alert_active {
-            background-color: #FEF2F2;
-            border: 2px solid #DC2626;
-        }
-        .st-key-status_card_uncertain_active {
-            background-color: #FFFBEB;
-            border: 2px solid #D97706;
-        }
-        .st-key-login_card {
-            background-color: #FFFFFF;
-            border-top: 6px solid #2563EB;
-            box-shadow: 0 4px 12px rgba(11, 25, 44, 0.10);
-        }
-        .st-key-login_card h1 {
-            color: #0B192C;
-            margin-bottom: 0.25rem;
-        }
-        .st-key-caregiver_alert_seizure {
-            background-color: #FEF2F2;
-            border: 2px solid #DC2626;
-        }
-        .st-key-caregiver_alert_normal {
-            background-color: #F0FDF4;
-            border: 2px solid #16A34A;
-        }
-        .st-key-caregiver_alert_uncertain {
-            background-color: #FFFBEB;
-            border: 2px solid #D97706;
-        }
-        </style>
-        """
-    )
+    """Backward-compatible helper delegating to the active NeuroMitra theme injector."""
+    inject_theme_css(st.session_state.get("nm_theme", "dark"))
 
 
 @st.cache_data
@@ -866,104 +833,123 @@ def render_model_performance_page() -> None:
 
 
 def main() -> None:
-    """Render the NeuroMitra healthcare dashboard."""
-    apply_custom_css()
-
-    # Initialize session-state login flags
-    st.session_state.setdefault("is_authenticated", False)
-    st.session_state.setdefault("auth_user", None)
-
-    if not st.session_state["is_authenticated"]:
+    """Render the complete 9-page NeuroMitra clinical dashboard."""
+    init_db()
+    profile = st.session_state.get("auth_user_profile")
+    if not st.session_state.get("is_authenticated") or not isinstance(profile, dict):
         render_login_page()
-        return
+        st.stop()
 
-    # 2. Preserve existing sidebar settings and add sidebar navigation + logout
-    settings = render_sidebar()
-    with st.sidebar:
-        st.divider()
-        st.subheader("Navigation", icon=":material/menu:")
-        page = st.radio(
-            "Dashboard section",
-            options=[
-                "Overview",
-                "2-Hour Seizure Risk",
-                "EEG Monitoring",
-                "Caregiver Alerts",
-                "Model Performance",
-            ],
-            key="nav_page",
-            label_visibility="collapsed",
-        )
-        st.divider()
-        st.subheader("Demo Mode", icon=":material/science:")
-        is_demo = st.toggle(
-            "Enable Demo Mode",
-            value=True,
-            key="demo_mode_enabled",
-            help="Simulate segment states on the frontend without a live backend model.",
-        )
-        if is_demo:
-            active_status = st.radio(
-                "Simulate segment status",
-                options=list(STATUS_OPTIONS),
-                key="demo_segment_status",
-                help="Switch between NORMAL, SEIZURE ALERT, and UNCERTAIN to test all dashboard states.",
-            )
-            st.caption("Demo Mode is active: switch states above to preview status cards.")
-        else:
-            active_status = "NORMAL"
-            st.caption("Live mode placeholder: defaulting to NORMAL until backend stream connects.")
-        st.caption("Frontend Demo Mode • No Live Patient Stream")
-        st.divider()
-        st.caption(f"Signed in (Demo): {st.session_state.get('auth_user') or 'demo'}")
-        if st.button(
-            "Logout",
-            key="logout_button",
-            icon=":material/logout:",
-            width="stretch",
-        ):
-            st.session_state["is_authenticated"] = False
-            st.session_state["auth_user"] = None
-            st.rerun()
+    role = str(profile.get("role", ""))
+    if role not in {"Admin", "Caregiver", "Researcher"}:
+        st.error("Your account has an unsupported role. Please contact an administrator.")
+        logout()
+        st.stop()
 
-    # 3. Clean healthcare title & short description banner
-    with st.container(key="hero_banner", border=True):
-        st.title("NeuroMitra Clinical Dashboard", icon=":material/neurology:", anchor=False)
-        st.write(
-            "A clinical companion interface for neurological wellness tracking, interactive EEG waveform "
-            "visualization, caregiver alert triage, and model evaluation telemetry."
-        )
-        with st.container(horizontal=True):
-            st.badge("Frontend Active", icon=":material/check_circle:", color="green")
-            if is_demo:
-                st.badge("Demo Mode", icon=":material/science:", color="orange")
-            st.badge(f"View: {page}", icon=":material/visibility:", color="gray")
+    st.session_state.setdefault("nm_theme", "dark")
+    st.session_state.setdefault("nm_alerts", get_initial_alerts())
+    st.session_state.setdefault("uncertain_segments", get_uncertain_segments())
+    st.session_state.setdefault("uncertain_reviews", {})
+    st.session_state.setdefault("setting_threshold", 0.65)
+    st.session_state.setdefault("setting_k_rule", 3)
+    st.session_state.setdefault("setting_units", "µV")
 
-    # 4. Load and filter sample data (preserved from existing app)
-    df = load_sample_data(settings["days"])
-    if settings["session_mode"] != "All Sessions":
-        filtered_df = df[df["Session Mode"] == settings["session_mode"]]
-        if filtered_df.empty:
-            filtered_df = df
-    else:
-        filtered_df = df
+    sidebar_state = render_sidebar()
+    page = sidebar_state["page"]
+    theme = sidebar_state["theme"]
+    is_alert_edge = (
+        page == "2 Hours Before Detection"
+        and st.session_state.get("sim2h_state") == "Alert fired"
+    )
+    inject_theme_css(theme, alert_edge=is_alert_edge)
 
-    # 5. Route to selected main dashboard view
+    # Top bar uses the authenticated role; it is not a user-editable display setting.
+    tb_search, tb_role, tb_bell, tb_profile, tb_logout = st.columns(
+        [2.2, 0.9, 0.8, 1.0, 0.8], vertical_alignment="center"
+    )
+    search_query = tb_search.text_input(
+        "Global search",
+        placeholder="Search patient (chb01), recording, or alert...",
+        label_visibility="collapsed",
+        key="topbar_global_search",
+    )
+    tb_role.markdown(f"**{role}**")
+    def _nav_to(target: str) -> None:
+        st.session_state["nav_page"] = target
+
+    active_cnt = sum(1 for a in st.session_state["nm_alerts"] if a["ack_status"] == "Active")
+    tb_bell.button(
+        f"🔔 {active_cnt}",
+        help="Open Alerts & Caregiver",
+        width="stretch",
+        key="topbar_bell_btn",
+        on_click=_nav_to,
+        args=("Alerts & Caregiver",),
+    )
+    tb_profile.button(
+        str(profile.get("full_name") or profile["username"]),
+        width="stretch",
+        key="topbar_profile_btn",
+        on_click=_nav_to,
+        args=("Settings & About",),
+    )
+    tb_logout.button(
+        "Log out",
+        icon=":material/logout:",
+        width="stretch",
+        key="logout_btn",
+        on_click=logout,
+    )
+
+    if search_query.strip():
+        st.toast(f"Search filter applied: '{search_query.strip()}'", icon=":material/search:")
+
+    page_header(
+        breadcrumb=page,
+        title=page,
+        subtitle=f"Patient {sidebar_state['patient']['label']} · Active Model: {sidebar_state['model_choice']}",
+        role=role,
+        is_demo=sidebar_state["is_demo"],
+        theme=theme,
+    )
+
+    ctx = {
+        "theme": theme,
+        "patient": sidebar_state["patient"],
+        "model_choice": sidebar_state["model_choice"],
+        "is_demo": sidebar_state["is_demo"],
+        "role": role,
+        "units": st.session_state.get("setting_units", "µV"),
+        "search_query": search_query.strip(),
+    }
+
     if page == "Overview":
-        render_overview_page(
-            filtered_df,
-            settings["show_raw_data"],
-            active_status=active_status,
-            is_demo=is_demo,
-        )
-    elif page == "2-Hour Seizure Risk":
-        render_two_hour_risk_page(is_demo=is_demo)
-    elif page == "EEG Monitoring":
-        render_eeg_monitoring_page(active_status=active_status, is_demo=is_demo)
-    elif page == "Caregiver Alerts":
-        render_caregiver_alerts_page(active_status=active_status, is_demo=is_demo)
-    elif page == "Model Performance":
-        render_model_performance_page()
+        render_overview_view(ctx)
+    elif page == "Live EEG Monitor":
+        render_live_monitor_view(ctx)
+    elif page == "2 Hours Before Detection":
+        render_two_hours_view(ctx)
+    elif page == "Performance & Evaluation":
+        render_performance_view(ctx)
+    elif page == "Model Insights":
+        render_model_insights_view(ctx)
+    elif page == "Signal Quality Review":
+        render_signal_quality_view(ctx)
+    elif page == "Alerts & Caregiver":
+        render_alerts_caregiver_view(ctx)
+    elif page == "Data & Pipeline":
+        render_data_pipeline_view(ctx)
+    elif page == "Settings & About":
+        render_settings_about_view(ctx)
+
+    st.html(
+        """
+        <div class="nm-footer">
+            <span>Research prototype. It does not diagnose epilepsy or replace clinical judgement.</span>
+            <span class="nm-mono">NeuroMitra · Team TechNova</span>
+        </div>
+        """
+    )
 
 
 if __name__ == "__main__":

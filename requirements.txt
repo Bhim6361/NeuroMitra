@@ -1,4 +1,15 @@
-streamlit
+streamlit>=1.57.0
 plotly
 pandas
 numpy
+scipy
+scikit-learn
+mne
+joblib
+fastapi
+uvicorn
+python-multipart
+python-dotenv
+requests
+httpx2
+pytest

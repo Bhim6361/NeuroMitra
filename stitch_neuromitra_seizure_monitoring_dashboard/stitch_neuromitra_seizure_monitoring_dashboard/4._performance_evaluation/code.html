@@ -1,0 +1,359 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeuroMitra — Performance &amp; Evaluation</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#059669',
+        'on-primary': '#1C1C1C',
+        'primary-container': '#D1FAE5',
+        'on-primary-container': '#064E3B',
+        'info': '#0D9488',
+        'on-info': '#1D1D1D',
+        'info-container': '#CCFBF1',
+        'on-info-container': '#134E4A',
+        'normal': '#16A34A',
+        'on-normal': '#272727',
+        'normal-container': '#DCFCE7',
+        'on-normal-container': '#14532D',
+        'seizure': '#DC2626',
+        'on-seizure': '#FFFFFF',
+        'seizure-container': '#FEE2E2',
+        'on-seizure-container': '#7F1D1D',
+        'uncertain': '#D97706',
+        'on-uncertain': '#2A2A2A',
+        'uncertain-container': '#FEF3C7',
+        'on-uncertain-container': '#78350F',
+        'light-background': '#F4FBF7',
+        'light-on-background': '#06281E',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#06281E',
+        'light-surface-elevated': '#ECFDF5',
+        'light-on-surface-muted': '#3B6255',
+        'light-border': '#CBEAD9',
+        'dark-background': '#0B1220',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#121B2E',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-elevated': '#18233B',
+        'dark-on-surface-muted': '#94A3B8',
+        'dark-border': '#1F2A44',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-clock': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'alert-pulse': '1500ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'alert-pulse': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'alert-pulse': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+  <style>
+    body {
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.14), transparent 42%),
+        radial-gradient(circle at 88% 85%, rgba(5, 150, 105, 0.12), transparent 45%);
+      background-attachment: fixed;
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex bg-light-background text-light-on-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Left Sidebar (Shell Parity) -->
+    <aside class="w-64 shrink-0 min-h-[1024px] bg-light-surface/80 backdrop-blur-md border-r border-light-border flex flex-col justify-between p-4" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-6">
+        <div class="flex items-center justify-between px-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-md bg-primary-container border border-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-on-primary-container text-[20px]" aria-hidden="true">neurology</span>
+            </div>
+            <div>
+              <div class="font-headline text-headline-md text-light-on-surface leading-none" data-design-text-token="headline-md">NeuroMitra</div>
+              <div class="font-label text-label-sm text-light-on-surface-muted mt-0.5" data-design-text-token="label-sm">by TechNova</div>
+            </div>
+          </div>
+          <button type="button" aria-label="Collapse sidebar" class="text-light-on-surface-muted hover:text-light-on-surface p-1 rounded">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_left</span>
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-3 px-2 py-3 rounded-md bg-light-surface-elevated border border-light-border">
+          <div class="flex flex-col gap-1">
+            <label for="patient-select-perf" class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Patient (CHB-MIT)</label>
+            <select id="patient-select-perf" class="w-full rounded bg-light-background border border-light-border text-light-on-surface font-mono text-mono-sm px-2.5 py-1.5">
+              <option selected>chb01 — Female, 11y</option>
+              <option>chb02 — Male, 11y</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="model-select-perf" class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Detection Model</label>
+            <select id="model-select-perf" class="w-full rounded bg-light-background border border-light-border text-light-on-surface font-body text-body-md px-2.5 py-1.5">
+              <option selected>Compare (RF vs CNN)</option>
+              <option>1D-CNN (Primary)</option>
+              <option>Random Forest</option>
+            </select>
+          </div>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex flex-col gap-1">
+          <a href="#overview" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">home</span>
+            <span data-design-text-token="body-md">Overview</span>
+          </a>
+          <a href="#live-monitor" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">monitor_heart</span>
+            <span data-design-text-token="body-md">Live Monitor</span>
+          </a>
+          <a href="#live-sim" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">schedule</span>
+            <span data-design-text-token="body-md">2h Live Simulation</span>
+          </a>
+          <a href="#performance" aria-current="page" class="flex items-center gap-3 px-3 py-2 rounded bg-primary-container text-on-primary-container font-label text-label-lg">
+            <span class="material-symbols-outlined text-[18px] text-on-primary-container" aria-hidden="true">analytics</span>
+            <span data-design-text-token="label-lg">Performance</span>
+          </a>
+          <a href="#insights" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">psychology</span>
+            <span data-design-text-token="body-md">Model Insights</span>
+          </a>
+          <a href="#uncertain" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md justify-between">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">flaky</span>
+              <span data-design-text-token="body-md">Uncertain Review</span>
+            </span>
+            <span class="px-1.5 py-0.5 rounded-full bg-uncertain-container text-on-uncertain-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">6</span>
+          </a>
+          <a href="#alerts" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+            <span data-design-text-token="body-md">Alerts &amp; Caregiver</span>
+          </a>
+          <a href="#pipeline" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">database</span>
+            <span data-design-text-token="body-md">Data &amp; Pipeline</span>
+          </a>
+          <a href="#settings" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+            <span data-design-text-token="body-md">Settings &amp; About</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col gap-3 pt-4 border-t border-light-border px-2">
+        <div class="flex items-center justify-between">
+          <span class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-normal" aria-hidden="true"></span>
+            <span class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Demo data</span>
+          </span>
+          <span class="font-mono text-mono-sm text-light-on-surface-muted" data-design-text-token="mono-sm">256 Hz</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">White &amp; Green Glass</span>
+          <button type="button" aria-label="Toggle light or dark theme" class="w-10 h-5 rounded-full bg-primary-container border border-primary flex items-center justify-end px-0.5">
+            <span class="w-4 h-4 rounded-full bg-primary"></span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 min-w-0 flex flex-col justify-between">
+      <header class="h-16 shrink-0 bg-light-surface/80 backdrop-blur-md border-b border-light-border px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">NeuroMitra</span>
+          <span class="text-light-on-surface-muted" aria-hidden="true">/</span>
+          <h1 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Performance &amp; Evaluation (LOPO)</h1>
+          <span class="ml-2 px-2.5 py-0.5 rounded-full bg-info-container text-on-info-container border border-info font-label text-label-sm" data-design-text-token="label-sm">Research prototype</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface-elevated border border-light-border text-light-on-surface font-label text-label-sm">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+            <span data-design-text-token="label-sm">Export CSV</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface-elevated border border-light-border text-light-on-surface font-label text-label-sm">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">data_object</span>
+            <span data-design-text-token="label-sm">Export JSON</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-6 max-w-[1440px] w-full mx-auto flex flex-col gap-6">
+
+        <!-- Patient-wise LOPO Table -->
+        <section class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg overflow-hidden">
+          <div class="px-5 py-4 border-b border-light-border flex items-center justify-between">
+            <div>
+              <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Leave-One-Patient-Out Results (Unseen Test Patient)</h2>
+              <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Each row represents a model tested on one completely unseen CHB-MIT subject.</p>
+            </div>
+            <span class="font-mono text-mono-sm text-on-primary-container" data-design-text-token="mono-sm">Highlighted: chb01</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-light-surface-elevated border-b border-light-border">
+                <tr>
+                  <th scope="col" class="px-4 py-3 font-label text-label-sm text-light-on-surface-muted uppercase" data-design-text-token="label-sm">Patient</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-sm text-light-on-surface-muted uppercase" data-design-text-token="label-sm">Model</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-sm text-light-on-surface-muted uppercase" data-design-text-token="label-sm">Sensitivity</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-sm text-light-on-surface-muted uppercase" data-design-text-token="label-sm">FA / hr</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-sm text-light-on-surface-muted uppercase" data-design-text-token="label-sm">Delay (s)</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-sm text-light-on-surface-muted uppercase" data-design-text-token="label-sm">% Uncertain</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-dark-border font-mono text-mono-md tabular-nums">
+                <tr class="bg-primary-container/35">
+                  <td class="px-4 py-3 text-on-primary-container font-bold">chb01 (Selected)</td>
+                  <td class="px-4 py-3 text-light-on-surface">1D-CNN</td>
+                  <td class="px-4 py-3 text-on-normal-container">96.4%</td>
+                  <td class="px-4 py-3 text-light-on-surface">0.18</td>
+                  <td class="px-4 py-3 text-light-on-surface">6.4 s</td>
+                  <td class="px-4 py-3 text-on-uncertain-container">3.2%</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 text-light-on-surface">chb02</td>
+                  <td class="px-4 py-3 text-light-on-surface">1D-CNN</td>
+                  <td class="px-4 py-3 text-on-normal-container">91.8%</td>
+                  <td class="px-4 py-3 text-light-on-surface">0.24</td>
+                  <td class="px-4 py-3 text-light-on-surface">8.2 s</td>
+                  <td class="px-4 py-3 text-on-uncertain-container">4.1%</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 text-light-on-surface">chb03</td>
+                  <td class="px-4 py-3 text-light-on-surface">1D-CNN</td>
+                  <td class="px-4 py-3 text-on-normal-container">95.0%</td>
+                  <td class="px-4 py-3 text-light-on-surface">0.15</td>
+                  <td class="px-4 py-3 text-light-on-surface">5.8 s</td>
+                  <td class="px-4 py-3 text-on-uncertain-container">2.9%</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 text-light-on-surface">chb05</td>
+                  <td class="px-4 py-3 text-light-on-surface">Random Forest</td>
+                  <td class="px-4 py-3 text-on-info-container">89.6%</td>
+                  <td class="px-4 py-3 text-light-on-surface">0.31</td>
+                  <td class="px-4 py-3 text-light-on-surface">9.5 s</td>
+                  <td class="px-4 py-3 text-on-uncertain-container">4.8%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Charts Grid: ROC Curve, Confusion Matrix, Operating Point -->
+        <section class="grid grid-cols-12 gap-4 items-stretch">
+          <article class="col-span-12 lg:col-span-4 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col gap-3">
+            <h3 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">ROC Curve (AUROC)</h3>
+            <svg viewBox="0 0 280 200" class="w-full h-48 bg-light-background rounded border border-light-border p-2" role="img" aria-label="ROC curve comparing 1D-CNN AUROC 0.96 and Random Forest AUROC 0.91">
+              <line x1="25" y1="175" x2="260" y2="20" stroke="#CBEAD9" stroke-dasharray="4 4"></line>
+              <polyline fill="none" stroke="#0D9488" stroke-width="2" points="25,175 45,95 85,55 150,35 260,20"></polyline>
+              <polyline fill="none" stroke="#059669" stroke-width="2.5" points="25,175 35,62 65,34 120,24 260,20"></polyline>
+            </svg>
+            <div class="flex items-center justify-between font-mono text-mono-sm">
+              <span class="text-on-primary-container">1D-CNN: 0.96</span>
+              <span class="text-on-info-container">RF: 0.91</span>
+            </div>
+          </article>
+
+          <article class="col-span-12 lg:col-span-4 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col gap-3">
+            <h3 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Confusion Matrix (chb01)</h3>
+            <div class="grid grid-cols-2 gap-2 flex-1 font-mono text-center">
+              <div class="bg-normal-container/60 border border-normal rounded-md p-4 flex flex-col justify-center">
+                <span class="text-label-sm text-light-on-surface-muted">True Normal</span>
+                <span class="text-mono-clock text-on-normal-container tabular-nums">1,742</span>
+              </div>
+              <div class="bg-seizure-container/30 border border-light-border rounded-md p-4 flex flex-col justify-center">
+                <span class="text-label-sm text-light-on-surface-muted">False Alarm</span>
+                <span class="text-mono-clock text-on-seizure-container tabular-nums">4</span>
+              </div>
+              <div class="bg-uncertain-container/30 border border-light-border rounded-md p-4 flex flex-col justify-center">
+                <span class="text-label-sm text-light-on-surface-muted">Missed</span>
+                <span class="text-mono-clock text-on-uncertain-container tabular-nums">2</span>
+              </div>
+              <div class="bg-primary-container/60 border border-primary rounded-md p-4 flex flex-col justify-center">
+                <span class="text-label-sm text-light-on-surface-muted">True Seizure</span>
+                <span class="text-mono-clock text-on-primary-container tabular-nums">54</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="col-span-12 lg:col-span-4 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col gap-3">
+            <h3 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Sensitivity vs FA / hr Trade-off</h3>
+            <svg viewBox="0 0 280 200" class="w-full h-48 bg-light-background rounded border border-light-border p-2" role="img" aria-label="Operating point marker at 94.2 percent sensitivity and 0.18 false alarms per hour">
+              <polyline fill="none" stroke="#059669" stroke-width="2.5" points="30,165 65,92 115,48 185,30 255,24"></polyline>
+              <circle cx="115" cy="48" r="6" fill="#DC2626" stroke="#06281E" stroke-width="2"></circle>
+            </svg>
+            <div class="font-mono text-mono-sm text-light-on-surface-muted" data-design-text-token="mono-sm">
+              Operating point: p ≥ 0.65, k = 3 (94.2% sens / 0.18 FA/hr)
+            </div>
+          </article>
+        </section>
+
+      </main>
+
+      <footer class="bg-light-surface/80 backdrop-blur-md border-t border-light-border px-6 py-3 flex items-center justify-between">
+        <p class="font-body text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">
+          Research prototype. It does not diagnose epilepsy or replace clinical judgement.
+        </p>
+        <span class="font-mono text-mono-sm text-light-on-surface-muted" data-design-text-token="mono-sm">NeuroMitra v1.0 · Team TechNova</span>
+      </footer>
+    </div>
+  </div>
+
+
+</body></html>

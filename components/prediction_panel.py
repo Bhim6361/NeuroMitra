@@ -5,7 +5,12 @@ from typing import Any
 
 import streamlit as st
 
-from components.status_cards import STATUS_CONFIG, STATUS_OPTIONS, display_status_card
+from components.status_cards import (
+    STATUS_CONFIG,
+    STATUS_OPTIONS,
+    display_status_card,
+    normalize_status_label,
+)
 
 
 def normalize_prediction_result(
@@ -14,13 +19,7 @@ def normalize_prediction_result(
     *,
     signal_quality_ok: bool = True,
 ) -> tuple[str, str | None, str]:
-    """Validate model prediction inputs and fall back safely to UNCERTAIN.
-
-    Returns (resolved_status, formatted_confidence, fallback_reason).
-    - If signal_quality_ok is False, returns UNCERTAIN.
-    - If prediction_label is missing or not in STATUS_OPTIONS, returns UNCERTAIN.
-    - If confidence is provided but invalid (outside 0.0..1.0 or non-numeric), returns UNCERTAIN.
-    """
+    """Validate model prediction inputs and fall back safely to UNCERTAIN."""
     if not signal_quality_ok:
         return (
             "UNCERTAIN",
@@ -35,14 +34,15 @@ def normalize_prediction_result(
             "Model prediction output is missing or unavailable. Human review is required.",
         )
 
-    normalized = prediction_label.strip().upper()
-    if normalized not in STATUS_CONFIG:
+    raw_upper = prediction_label.strip().upper()
+    if raw_upper not in STATUS_CONFIG:
         return (
             "UNCERTAIN",
             "Not provided",
             f"Model label '{prediction_label}' is invalid (expected {', '.join(STATUS_OPTIONS)}). "
             "Human review is required.",
         )
+    normalized = normalize_status_label(raw_upper)
 
     if confidence is None:
         formatted_conf = "Not provided"
@@ -63,7 +63,7 @@ def normalize_prediction_result(
         formatted_conf = f"{conf_float:.1%}"
 
     fallback_reason = (
-        "Signal was marked UNCERTAIN by the model output. Human review is required."
+        "Signal was marked UNCERTAIN. Human review is required."
         if normalized == "UNCERTAIN"
         else ""
     )
@@ -76,12 +76,9 @@ def render_prediction_results_panel(
     *,
     signal_quality_ok: bool = True,
     is_mock_input: bool = False,
+    model_mode_label: str | None = None,
 ) -> str:
-    """Render the NeuroMitra prediction-results panel using exact project definitions.
-
-    Accepts a prediction label and optional confidence value (0.0 to 1.0) from the
-    model team (or mock UI inputs during frontend testing). Returns the resolved status.
-    """
+    """Render the NeuroMitra prediction-results panel."""
     resolved_status, formatted_conf, fallback_reason = normalize_prediction_result(
         prediction_label,
         confidence,
@@ -92,9 +89,9 @@ def render_prediction_results_panel(
         with st.container(horizontal=True, vertical_alignment="center"):
             st.subheader("Model Prediction Results", icon=":material/psychology:")
             if is_mock_input:
-                st.badge("MOCK UI TEST INPUT", icon=":material/science:", color="orange")
+                st.badge("DEMONSTRATION MODE", icon=":material/science:", color="orange")
             else:
-                st.badge("MODEL INFERENCE SLOT", icon=":material/hub:", color="blue")
+                st.badge(model_mode_label or "TRAINED ML MODEL", icon=":material/hub:", color="blue")
 
         display_status_card(
             resolved_status,
@@ -105,7 +102,7 @@ def render_prediction_results_panel(
 
         p1, p2, p3 = st.columns(3)
         p1.metric("Prediction Status", resolved_status, border=True)
-        p2.metric("Confidence", formatted_conf, border=True)
+        p2.metric("Probability / Score", formatted_conf, border=True)
         p3.metric(
             "Signal Quality Check",
             "Passed" if signal_quality_ok else "Failed",
@@ -120,8 +117,9 @@ def render_prediction_results_panel(
             )
 
         st.caption(
-            "Frontend prediction-results display only — not a confirmed medical diagnosis. "
+            "Screening decision support only — not a confirmed medical diagnosis. "
             "Missing, invalid, or low-quality inputs automatically fall back to UNCERTAIN."
         )
 
     return resolved_status
+
