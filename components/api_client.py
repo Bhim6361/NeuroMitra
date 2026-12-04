@@ -248,6 +248,26 @@ def fetch_forecast_model_status(base_url: str | None = None) -> dict[str, Any]:
     return _request("GET", "/forecast/model-status", base_url=base_url, timeout=(1.5, 5.0))
 
 
+def fetch_early_warning_model_status(base_url: str | None = None) -> dict[str, Any]:
+    return _request("GET", "/early-warning/model-status", base_url=base_url, timeout=(1.5, 5.0))
+
+
+def predict_early_seizure_edf(
+    file_bytes: bytes,
+    filename: str,
+    *,
+    base_url: str | None = None,
+) -> dict[str, Any]:
+    files = {"file": (filename, file_bytes, "application/octet-stream")}
+    return _request(
+        "POST",
+        "/predict-early-seizure",
+        base_url=base_url,
+        timeout=(2.0, 60.0),
+        files=files,
+    )
+
+
 def predict_forecast(
     *,
     session_id: str | None = None,

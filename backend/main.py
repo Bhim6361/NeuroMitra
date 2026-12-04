@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from backend.alert_routes import router as alert_router
+from backend.early_warning_routes import early_warning_router
 from backend.forecast_routes import router as forecast_router
 from backend.patient_routes import router as patient_router
 from backend.prediction import (
@@ -45,7 +46,7 @@ logger = logging.getLogger("neuromitra.api")
 def _get_allowed_origins() -> list[str]:
     raw = os.getenv(
         "BACKEND_ALLOWED_ORIGINS",
-        "http://localhost:8501,http://127.0.0.1:8501",
+        "http://localhost:8501,http://127.0.0.1:8501,http://localhost:5173,http://127.0.0.1:5173",
     )
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
@@ -72,6 +73,7 @@ app.include_router(upload_router)
 app.include_router(session_router)
 app.include_router(alert_router)
 app.include_router(forecast_router)
+app.include_router(early_warning_router)
 
 
 class PredictRequest(BaseModel):
@@ -101,6 +103,32 @@ class PredictRequest(BaseModel):
         default=True,
         description="Automatically persist a caregiver alert record when prediction is SEIZURE ALERT",
     )
+
+
+@app.get("/", summary="NeuroMitra API root")
+def root_info() -> dict[str, Any]:
+    """Return service overview and available endpoint groups."""
+    return {
+        "status": "ok",
+        "service": "NeuroMitra Backend API",
+        "version": "1.0.0",
+        "docs_url": "/docs",
+        "health_url": "/health",
+        "endpoints": [
+            "/health",
+            "/model-status",
+            "/predict",
+            "/predict-early-seizure",
+            "/early-warning/model-status",
+            "/forecast/model-status",
+            "/forecast/predict",
+            "/forecast/upload-and-predict",
+            "/upload-eeg",
+            "/sessions/",
+            "/alerts/",
+            "/patients/",
+        ],
+    }
 
 
 @app.get("/health", summary="Backend service health check")

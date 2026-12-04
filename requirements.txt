@@ -12,5 +12,6 @@ httpx
 joblib
 scikit-learn
 scipy
+mne
 supabase
 pytest

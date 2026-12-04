@@ -10,6 +10,7 @@ from components.api_client import (
     create_patient,
     delete_patient,
     fetch_alerts,
+    fetch_early_warning_model_status,
     fetch_forecast_history,
     fetch_forecast_model_status,
     fetch_health,
@@ -17,6 +18,7 @@ from components.api_client import (
     fetch_patient_detail,
     fetch_patients,
     fetch_sessions,
+    predict_early_seizure_edf,
     predict_eeg,
     predict_forecast,
     update_alert_status,
@@ -1361,6 +1363,86 @@ def render_two_hour_seizure_risk_page() -> None:
                 title="Forecasting Model Not Trained",
                 icon=":material/info:",
             )
+
+    # Early Seizure Warning (120-Minute EDF Pipeline: POST /predict-early-seizure)
+    with st.container(border=True):
+        st.markdown("**Early Seizure Warning — 120-Minute EDF Analysis (`POST /predict-early-seizure`)**")
+        st.caption(
+            "NeuroMitra is an experimental research prototype. "
+            "It is not clinically validated and does not replace professional medical care."
+        )
+        with st.spinner("Checking 120-minute EDF early-warning model status..."):
+            ew_status_resp = fetch_early_warning_model_status()
+
+        ew_avail = False
+        ew_status_key = "model_not_trained"
+        ew_msg = "2-hour early seizure warning model has not been trained yet."
+        if ew_status_resp.get("ok") and isinstance(ew_status_resp.get("data"), dict):
+            ew_info = ew_status_resp["data"]
+            ew_avail = bool(ew_info.get("model_available", False))
+            ew_status_key = str(ew_info.get("model_status", "model_not_trained"))
+            ew_msg = str(ew_info.get("message") or ew_msg)
+
+        st.badge(
+            "EDF MODEL READY" if ew_avail else f"UNAVAILABLE ({ew_status_key})",
+            icon=":material/check_circle:" if ew_avail else ":material/block:",
+            color="green" if ew_avail else "gray",
+        )
+        if not ew_avail:
+            st.info(ew_msg, icon=":material/info:")
+
+        ew_file = st.file_uploader(
+            "Upload CHB-MIT EDF recording (.edf) for 2-hour early warning",
+            type=["edf"],
+            key="ew_edf_uploader",
+        )
+        if st.button(
+            "Estimate 2-Hour Early Warning Risk",
+            disabled=ew_file is None,
+            icon=":material/health_and_safety:",
+            key="btn_run_early_warning_edf",
+        ):
+            with st.spinner("Analyzing EDF recording for 120-minute early seizure warning..."):
+                ew_resp = predict_early_seizure_edf(
+                    file_bytes=ew_file.getvalue(),
+                    filename=ew_file.name,
+                )
+            st.session_state["latest_ew_result"] = ew_resp
+
+        ew_resp_state = st.session_state.get("latest_ew_result")
+        if isinstance(ew_resp_state, dict):
+            ew_data = ew_resp_state.get("data") if isinstance(ew_resp_state.get("data"), dict) else {}
+            if ew_resp_state.get("ok") and ew_data.get("success"):
+                risk_lvl = ew_data.get("risk_level")
+                is_demo = bool(ew_data.get("demo_model"))
+                if is_demo or risk_lvl == "elevated":
+                    st.warning(
+                        f"**Elevated Risk / Experimental Notice** — Score: `{ew_data.get('risk_score')}` "
+                        f"(Threshold: `{ew_data.get('threshold')}`, Horizon: `{ew_data.get('prediction_horizon_minutes', 120)} min`). "
+                        f"{ew_data.get('warning_message', '')}",
+                        icon=":material/warning:",
+                    )
+                else:
+                    st.success(
+                        f"**Low Risk** — No elevated preictal risk pattern detected. Score: `{ew_data.get('risk_score')}` "
+                        f"(Threshold: `{ew_data.get('threshold')}`, Horizon: `{ew_data.get('prediction_horizon_minutes', 120)} min`).",
+                        icon=":material/check_circle:",
+                    )
+                st.caption(
+                    f"Validation: `{ew_data.get('validation_summary', 'Not clinically validated')}` | "
+                    f"Clinically validated: `{ew_data.get('is_clinically_validated', False)}`"
+                )
+            else:
+                err_msg = (
+                    ew_data.get("message")
+                    or ew_data.get("error")
+                    or ew_resp_state.get("error")
+                    or "Prediction unavailable."
+                )
+                st.info(
+                    f"**Prediction Unavailable** (`{ew_data.get('status', 'prediction_unavailable')}`): {err_msg}",
+                    icon=":material/info:",
+                )
 
     # Forecast input: either upload CSV or select a stored session
     with st.container(border=True):
