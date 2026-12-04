@@ -5,12 +5,14 @@ from __future__ import annotations
 import logging
 import os
 import uuid
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from backend.alert_routes import router as alert_router
@@ -56,9 +58,13 @@ app = FastAPI(
     version="1.0.0",
     description=(
         "FastAPI backend for EEG CSV validation, preprocessing, Supabase Storage/PostgreSQL "
-        "persistence, real ML seizure detection inference, and caregiver alert management."
+        "persistence, real ML seizure detection inference, early-warning EDF analysis, "
+        "and caregiver alert management."
     ),
 )
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+STITCH_UI_DIR = BASE_DIR / "stitch_ui"
 
 app.add_middleware(
     CORSMiddleware,
@@ -74,6 +80,9 @@ app.include_router(session_router)
 app.include_router(alert_router)
 app.include_router(forecast_router)
 app.include_router(early_warning_router)
+
+if STITCH_UI_DIR.exists():
+    app.mount("/stitch-assets", StaticFiles(directory=str(STITCH_UI_DIR)), name="stitch-assets")
 
 
 class PredictRequest(BaseModel):
@@ -453,3 +462,9 @@ def get_prediction(
         )
 
     return {"prediction": prediction}
+
+
+@app.get("/api/health", summary="Health alias for Stitch UI")
+def api_health_alias(repo: SupabaseRepository = Depends(get_repository)) -> dict[str, Any]:
+    """Alias for /health used by static frontend prototypes."""
+    return health_check(repo=repo)

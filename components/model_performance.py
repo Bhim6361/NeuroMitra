@@ -274,3 +274,24 @@ def render_model_performance_section(supplied_metrics: dict[str, Any] | None = N
             width="stretch",
             alt=f"Bar chart of supplied holdout evaluation metric {y_col} across {x_col}",
         )
+
+    # Also surface real cached GroupKFold evaluation output if present in ml/eval_cached_output.txt
+    from ml.eeg_processor import load_cached_evaluation_report
+
+    cached = load_cached_evaluation_report()
+    if cached and cached.get("roc_auc") is not None:
+        with st.container(border=True):
+            st.subheader("Cached Patient-Wise GroupKFold Evaluation (ml/eval_cached_output.txt)", icon=":material/fact_check:")
+            st.caption(
+                f"Source: `{cached['source_file']}` — measured across "
+                f"{cached.get('patients', '?')} CHB-MIT patients and {cached.get('windows', '?'):,} windows "
+                f"({cached.get('seizure_windows', '?'):,} seizure windows)."
+            )
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Patient-Wise ROC-AUC", f"{cached['roc_auc']:.4f}", border=True)
+            c2.metric("Patient-Wise PR-AUC", f"{cached['pr_auc']:.4f}", border=True)
+            c3.metric("Patients Evaluated", str(cached.get("patients", "—")), border=True)
+
+            if cached.get("thresholds"):
+                thr_df = pd.DataFrame(cached["thresholds"])
+                st.dataframe(thr_df, width="stretch", hide_index=True)

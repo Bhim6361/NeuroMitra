@@ -1,0 +1,179 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeuroMitra — Caregiver Mobile View</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#059669',
+        'on-primary': '#1C1C1C',
+        'primary-container': '#D1FAE5',
+        'on-primary-container': '#064E3B',
+        'info': '#0D9488',
+        'on-info': '#1D1D1D',
+        'info-container': '#CCFBF1',
+        'on-info-container': '#134E4A',
+        'normal': '#16A34A',
+        'on-normal': '#272727',
+        'normal-container': '#DCFCE7',
+        'on-normal-container': '#14532D',
+        'seizure': '#DC2626',
+        'on-seizure': '#FFFFFF',
+        'seizure-container': '#FEE2E2',
+        'on-seizure-container': '#7F1D1D',
+        'uncertain': '#D97706',
+        'on-uncertain': '#2A2A2A',
+        'uncertain-container': '#FEF3C7',
+        'on-uncertain-container': '#78350F',
+        'light-background': '#F4FBF7',
+        'light-on-background': '#06281E',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#06281E',
+        'light-surface-elevated': '#ECFDF5',
+        'light-on-surface-muted': '#3B6255',
+        'light-border': '#CBEAD9',
+        'dark-background': '#0B1220',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#121B2E',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-elevated': '#18233B',
+        'dark-on-surface-muted': '#94A3B8',
+        'dark-border': '#1F2A44',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-clock': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'alert-pulse': '1500ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'alert-pulse': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'alert-pulse': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+  <style>
+    body {
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.14), transparent 42%),
+        radial-gradient(circle at 88% 85%, rgba(5, 150, 105, 0.12), transparent 45%);
+      background-attachment: fixed;
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[884px] flex flex-col justify-between bg-light-background text-light-on-background p-4 gap-4 max-w-[390px] mx-auto" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Minimal Mobile Header -->
+    <header class="flex items-center justify-between pt-2">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-on-primary-container text-[22px]" aria-hidden="true">neurology</span>
+        <span class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">NeuroMitra</span>
+      </div>
+      <span class="font-mono text-mono-sm text-light-on-surface-muted" data-design-text-token="mono-sm">chb01 · Caregiver</span>
+    </header>
+
+    <!-- Main Caregiver Cards -->
+    <main class="flex-1 flex flex-col gap-4">
+      <!-- Status Badge + Countdown -->
+      <section class="bg-light-surface/80 backdrop-blur-md border border-seizure rounded-lg p-5 flex flex-col items-center text-center gap-3">
+        <span role="status" aria-live="polite" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-seizure-container text-on-seizure-container border border-seizure font-label text-label-lg">
+          <span class="material-symbols-outlined text-[20px] text-on-seizure-container" aria-hidden="true">warning</span>
+          <span data-design-text-token="label-lg">SEIZURE ALERT</span>
+        </span>
+        <h1 class="font-display text-display-lg-mobile text-light-on-surface" data-design-text-token="display-lg-mobile">Check on patient now</h1>
+        <div class="font-mono text-mono-clock text-on-seizure-container tabular-nums" data-design-text-token="mono-clock">00:08 since alert</div>
+      </section>
+
+      <!-- Notification Card -->
+      <section class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-sm text-on-primary-container" data-design-text-token="label-sm">CAREGIVER NOTIFICATION</span>
+          <span class="font-mono text-mono-sm text-light-on-surface-muted" data-design-text-token="mono-sm">T-00:00:08</span>
+        </div>
+        <p class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">
+          Sustained seizure-like EEG pattern detected across 3 consecutive windows (confidence 0.89).
+        </p>
+        <button type="button" class="w-full py-2.5 rounded bg-primary text-on-primary font-label text-label-lg">
+          <span data-design-text-token="label-lg">Acknowledge Alert</span>
+        </button>
+      </section>
+
+      <!-- Event Log -->
+      <section class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-2.5">
+        <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Recent Events</h2>
+        <div role="log" aria-live="polite" class="flex flex-col gap-2 font-mono text-mono-sm">
+          <div class="p-2 rounded bg-seizure-container/40 border border-seizure text-on-seizure-container">T-00:00:08 · Alert sent to Priya (Mother)</div>
+          <div class="p-2 rounded bg-light-surface-elevated border border-light-border text-light-on-surface-muted">T-01:14:20 · Uncertain segment skipped</div>
+        </div>
+      </section>
+
+      <!-- Emergency Call Button -->
+      <button type="button" class="w-full py-3.5 rounded-lg bg-seizure text-on-seizure font-label text-label-lg inline-flex items-center justify-center gap-2">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">call</span>
+        <span data-design-text-token="label-lg">Call Emergency Contact</span>
+      </button>
+    </main>
+
+    <footer class="pt-2 pb-1 text-center">
+      <p class="font-body text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">
+        Research prototype. Does not diagnose epilepsy.
+      </p>
+    </footer>
+  </div>
+
+
+</body></html>

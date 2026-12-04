@@ -1,27 +1,27 @@
 [theme]
-base = "light"
-primaryColor = "#2563EB"
-backgroundColor = "#F8FAFC"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#0F172A"
-linkColor = "#1D4ED8"
-borderColor = "#E2E8F0"
-baseRadius = "10px"
+base = "dark"
+primaryColor = "#14B8A6"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#121B2E"
+textColor = "#F1F5F9"
+linkColor = "#3B82F6"
+borderColor = "#1F2A44"
+baseRadius = "16px"
 buttonRadius = "8px"
-paddingTop = "1.5rem"
-paddingBottom = "2rem"
-showSidebarBorder = false
-chartCategoricalColors = ["#2563EB", "#0EA5E9", "#0F172A", "#14B8A6", "#6366F1", "#64748B"]
+paddingTop = "1.25rem"
+paddingBottom = "3rem"
+showSidebarBorder = true
+chartCategoricalColors = ["#14B8A6", "#3B82F6", "#22C55E", "#F59E0B", "#EF4444", "#94A3B8"]
 
 [theme.sidebar]
-backgroundColor = "#0B192C"
-secondaryBackgroundColor = "#142744"
-codeBackgroundColor = "#142744"
-codeTextColor = "#F8FAFC"
-textColor = "#FFFFFF"
-borderColor = "#1E3A5F"
-primaryColor = "#2563EB"
-linkColor = "#7DD3FC"
+backgroundColor = "#0E1729"
+secondaryBackgroundColor = "#18233B"
+codeBackgroundColor = "#18233B"
+codeTextColor = "#F1F5F9"
+textColor = "#F1F5F9"
+borderColor = "#1F2A44"
+primaryColor = "#14B8A6"
+linkColor = "#3B82F6"
 
 [browser]
 gatherUsageStats = false

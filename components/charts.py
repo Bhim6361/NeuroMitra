@@ -15,8 +15,8 @@ def create_trend_chart(df: pd.DataFrame) -> go.Figure:
         markers=True,
         title="DEMO: Daily Focus & Calmness Trend",
         color_discrete_map={
-            "Focus Score": "#4F46E5",
-            "Calmness Score": "#10B981",
+            "Focus Score": "#059669",
+            "Calmness Score": "#0D9488",
         },
     )
     fig.update_layout(
@@ -39,7 +39,7 @@ def create_readiness_gauge(score: float) -> go.Figure:
             title={"text": "DEMO: Cognitive Readiness"},
             gauge={
                 "axis": {"range": [0, 100]},
-                "bar": {"color": "#4F46E5"},
+                "bar": {"color": "#059669"},
                 "steps": [
                     {"range": [0, 40], "color": "#FEE2E2"},
                     {"range": [40, 70], "color": "#FEF3C7"},
@@ -63,7 +63,7 @@ def create_eeg_waveform_figure(
     title: str,
     x_label: str,
     y_label: str,
-    line_color: str = "#2563EB",
+    line_color: str = "#059669",
 ) -> go.Figure:
     """Build an interactive Plotly waveform chart with zoom, pan, and range slider."""
     fig = px.line(
@@ -171,6 +171,127 @@ def create_per_class_metrics_chart(
         yaxis_title="Score (0.0 - 1.0)",
         xaxis_title="",
         legend_title_text="Metric",
+        margin=dict(l=20, r=20, t=55, b=20),
+    )
+    return fig
+
+
+def create_multichannel_eeg_figure(
+    signal_matrix: np.ndarray,
+    channel_names: list[str],
+    sfreq: float,
+    *,
+    title: str = "Multi-Channel EEG Trace",
+    segments: list[dict] | None = None,
+    max_points: int = 2000,
+) -> go.Figure:
+    """Plot stacked multi-channel EEG waveforms with optional seizure/uncertain window shading."""
+    arr = np.asarray(signal_matrix, dtype=float)
+    if arr.ndim == 1:
+        arr = arr.reshape(1, -1)
+
+    n_channels, n_samples = arr.shape
+    step = max(1, n_samples // max_points)
+    idx = np.arange(0, n_samples, step)
+    times = idx / float(sfreq)
+
+    # Offset channels vertically using robust scale so traces never overlap
+    stds = np.std(arr, axis=1)
+    spacing = float(max(np.median(stds) * 6.0, 20.0))
+
+    palette = ["#2563EB", "#0D9488", "#0284C7", "#0F766E", "#4F46E5", "#0369A1"]
+    fig = go.Figure()
+
+    for ch_i in range(n_channels):
+        name = channel_names[ch_i] if ch_i < len(channel_names) else f"Ch {ch_i + 1}"
+        offset = (n_channels - 1 - ch_i) * spacing
+        y_vals = arr[ch_i, idx] + offset
+        fig.add_trace(
+            go.Scatter(
+                x=times,
+                y=y_vals,
+                mode="lines",
+                name=name,
+                line=dict(color=palette[ch_i % len(palette)], width=1.4),
+                hovertemplate=f"{name}<br>t=%{{x:.2f}}s<br>amp=%{{customdata:.2f}}<extra></extra>",
+                customdata=arr[ch_i, idx],
+            )
+        )
+
+    if segments:
+        for seg in segments:
+            cat = seg.get("category", "")
+            if cat == "POSSIBLE SEIZURE ACTIVITY":
+                fig.add_vrect(
+                    x0=seg["start_sec"],
+                    x1=seg["end_sec"],
+                    fillcolor="rgba(220, 38, 38, 0.14)",
+                    line_width=1,
+                    line_color="rgba(220, 38, 38, 0.5)",
+                )
+            elif cat == "UNCERTAIN":
+                fig.add_vrect(
+                    x0=seg["start_sec"],
+                    x1=seg["end_sec"],
+                    fillcolor="rgba(217, 119, 6, 0.14)",
+                    line_width=1,
+                    line_color="rgba(217, 119, 6, 0.45)",
+                )
+
+    tick_vals = [(n_channels - 1 - ch_i) * spacing for ch_i in range(n_channels)]
+    tick_text = [channel_names[ch_i] if ch_i < len(channel_names) else f"Ch {ch_i + 1}" for ch_i in range(n_channels)]
+
+    fig.update_layout(
+        title=title,
+        xaxis_title="Time (seconds)",
+        yaxis=dict(tickvals=tick_vals, ticktext=tick_text, title="Channel"),
+        hovermode="x unified",
+        height=max(320, 90 * n_channels + 100),
+        margin=dict(l=20, r=20, t=55, b=20),
+        showlegend=True,
+    )
+    return fig
+
+
+def create_segment_probability_chart(
+    segments_df: pd.DataFrame,
+    threshold: float = 0.50,
+    *,
+    title: str = "Sliding-Window Seizure Probability & Signal Quality",
+) -> go.Figure:
+    """Plot window-by-window seizure probability and signal quality score."""
+    fig = go.Figure()
+    if not segments_df.empty:
+        fig.add_trace(
+            go.Scatter(
+                x=segments_df["Start (s)"],
+                y=segments_df["Probability"],
+                mode="lines+markers",
+                name="Seizure Probability",
+                line=dict(color="#2563EB", width=2),
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=segments_df["Start (s)"],
+                y=segments_df["Quality Score"],
+                mode="lines+markers",
+                name="Signal Quality",
+                line=dict(color="#0D9488", width=2, dash="dot"),
+            )
+        )
+        fig.add_hline(
+            y=threshold,
+            line_dash="dash",
+            line_color="#DC2626",
+            annotation_text=f"Threshold ({threshold:.2f})",
+        )
+
+    fig.update_layout(
+        title=title,
+        xaxis_title="Window Start (s)",
+        yaxis=dict(range=[0, 1.05], title="Score (0.0 - 1.0)"),
+        hovermode="x unified",
         margin=dict(l=20, r=20, t=55, b=20),
     )
     return fig

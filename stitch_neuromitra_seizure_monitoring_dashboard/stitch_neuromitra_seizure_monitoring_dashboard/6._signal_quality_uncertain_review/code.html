@@ -1,0 +1,310 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeuroMitra — Signal Quality &amp; Uncertain Review</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#059669',
+        'on-primary': '#1C1C1C',
+        'primary-container': '#D1FAE5',
+        'on-primary-container': '#064E3B',
+        'info': '#0D9488',
+        'on-info': '#1D1D1D',
+        'info-container': '#CCFBF1',
+        'on-info-container': '#134E4A',
+        'normal': '#16A34A',
+        'on-normal': '#272727',
+        'normal-container': '#DCFCE7',
+        'on-normal-container': '#14532D',
+        'seizure': '#DC2626',
+        'on-seizure': '#FFFFFF',
+        'seizure-container': '#FEE2E2',
+        'on-seizure-container': '#7F1D1D',
+        'uncertain': '#D97706',
+        'on-uncertain': '#2A2A2A',
+        'uncertain-container': '#FEF3C7',
+        'on-uncertain-container': '#78350F',
+        'light-background': '#F4FBF7',
+        'light-on-background': '#06281E',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#06281E',
+        'light-surface-elevated': '#ECFDF5',
+        'light-on-surface-muted': '#3B6255',
+        'light-border': '#CBEAD9',
+        'dark-background': '#0B1220',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#121B2E',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-elevated': '#18233B',
+        'dark-on-surface-muted': '#94A3B8',
+        'dark-border': '#1F2A44',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-clock': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'alert-pulse': '1500ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'alert-pulse': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'alert-pulse': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+  <style>
+    body {
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.14), transparent 42%),
+        radial-gradient(circle at 88% 85%, rgba(5, 150, 105, 0.12), transparent 45%);
+      background-attachment: fixed;
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex bg-light-background text-light-on-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Left Sidebar (Shell Parity) -->
+    <aside class="w-64 shrink-0 min-h-[1024px] bg-light-surface/80 backdrop-blur-md border-r border-light-border flex flex-col justify-between p-4" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-6">
+        <div class="flex items-center justify-between px-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-md bg-primary-container border border-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-on-primary-container text-[20px]" aria-hidden="true">neurology</span>
+            </div>
+            <div>
+              <div class="font-headline text-headline-md text-light-on-surface leading-none" data-design-text-token="headline-md">NeuroMitra</div>
+              <div class="font-label text-label-sm text-light-on-surface-muted mt-0.5" data-design-text-token="label-sm">by TechNova</div>
+            </div>
+          </div>
+          <button type="button" aria-label="Collapse sidebar" class="text-light-on-surface-muted hover:text-light-on-surface p-1 rounded">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_left</span>
+          </button>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex flex-col gap-1">
+          <a href="#overview" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">home</span>
+            <span data-design-text-token="body-md">Overview</span>
+          </a>
+          <a href="#live-monitor" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">monitor_heart</span>
+            <span data-design-text-token="body-md">Live Monitor</span>
+          </a>
+          <a href="#live-sim" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">schedule</span>
+            <span data-design-text-token="body-md">2h Live Simulation</span>
+          </a>
+          <a href="#performance" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">analytics</span>
+            <span data-design-text-token="body-md">Performance</span>
+          </a>
+          <a href="#insights" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">psychology</span>
+            <span data-design-text-token="body-md">Model Insights</span>
+          </a>
+          <a href="#uncertain" aria-current="page" class="flex items-center gap-3 px-3 py-2 rounded bg-primary-container text-on-primary-container font-label text-label-lg justify-between">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[18px] text-on-primary-container" aria-hidden="true">flaky</span>
+              <span data-design-text-token="label-lg">Uncertain Review</span>
+            </span>
+            <span class="px-1.5 py-0.5 rounded-full bg-uncertain-container text-on-uncertain-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">6</span>
+          </a>
+          <a href="#alerts" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+            <span data-design-text-token="body-md">Alerts &amp; Caregiver</span>
+          </a>
+          <a href="#pipeline" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">database</span>
+            <span data-design-text-token="body-md">Data &amp; Pipeline</span>
+          </a>
+          <a href="#settings" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+            <span data-design-text-token="body-md">Settings &amp; About</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col gap-3 pt-4 border-t border-light-border px-2">
+        <div class="flex items-center justify-between">
+          <span class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-normal" aria-hidden="true"></span>
+            <span class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Demo data</span>
+          </span>
+          <span class="font-mono text-mono-sm text-light-on-surface-muted" data-design-text-token="mono-sm">256 Hz</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 min-w-0 flex flex-col justify-between">
+      <header class="h-16 shrink-0 bg-light-surface/80 backdrop-blur-md border-b border-light-border px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">NeuroMitra</span>
+          <span class="text-light-on-surface-muted" aria-hidden="true">/</span>
+          <h1 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Signal Quality &amp; Uncertain Review</h1>
+          <span class="ml-2 px-2.5 py-0.5 rounded-full bg-info-container text-on-info-container border border-info font-label text-label-sm" data-design-text-token="label-sm">Research prototype</span>
+        </div>
+        <div class="flex items-center gap-3 font-mono text-mono-sm text-light-on-surface-muted">
+          <span data-design-text-token="mono-sm">Reviewed: 2 / 8 segments</span>
+        </div>
+      </header>
+
+      <main class="flex-1 p-6 max-w-[1440px] w-full mx-auto grid grid-cols-12 gap-6 items-start">
+
+        <!-- Left: Gallery of UNCERTAIN Segments (7 cols) -->
+        <section class="col-span-12 lg:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <article class="bg-light-surface/80 backdrop-blur-md border-2 border-uncertain rounded-lg p-4 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">chb01_04 · 06:15</span>
+              <span class="shrink-0 px-2.5 py-0.5 rounded-full bg-uncertain-container text-on-uncertain-container border border-uncertain font-label text-label-sm" data-design-text-token="label-sm">Motion artefact</span>
+            </div>
+            <svg viewBox="0 0 260 64" class="w-full h-16 bg-light-background rounded border border-light-border p-1" role="img" aria-label="Thumbnail EEG trace with high-amplitude motion artefact">
+              <polyline fill="none" stroke="#D97706" stroke-width="1.6" points="5,32 25,30 45,10 60,55 75,8 90,58 110,14 130,48 150,30 180,33 210,29 255,32"></polyline>
+            </svg>
+            <div class="flex items-center justify-between font-mono text-mono-sm text-light-on-surface-muted">
+              <span>Quality: 0.41</span>
+              <span>p = 0.54</span>
+            </div>
+          </article>
+
+          <article class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">chb01_04 · 04:48</span>
+              <span class="shrink-0 px-2.5 py-0.5 rounded-full bg-uncertain-container text-on-uncertain-container border border-uncertain font-label text-label-sm" data-design-text-token="label-sm">Flat channel</span>
+            </div>
+            <svg viewBox="0 0 260 64" class="w-full h-16 bg-light-background rounded border border-light-border p-1" role="img" aria-label="Thumbnail EEG trace showing flat channel drop">
+              <line x1="5" y1="32" x2="255" y2="32" stroke="#D97706" stroke-width="2"></line>
+            </svg>
+            <div class="flex items-center justify-between font-mono text-mono-sm text-light-on-surface-muted">
+              <span>Quality: 0.22</span>
+              <span>p = 0.49</span>
+            </div>
+          </article>
+
+          <article class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">chb02_16 · 11:02</span>
+              <span class="shrink-0 px-2.5 py-0.5 rounded-full bg-uncertain-container text-on-uncertain-container border border-uncertain font-label text-label-sm" data-design-text-token="label-sm">Clipping</span>
+            </div>
+            <svg viewBox="0 0 260 64" class="w-full h-16 bg-light-background rounded border border-light-border p-1" role="img" aria-label="Thumbnail EEG trace showing amplifier clipping">
+              <polyline fill="none" stroke="#D97706" stroke-width="1.6" points="5,32 30,10 60,10 80,54 115,54 135,10 175,10 205,54 240,32"></polyline>
+            </svg>
+            <div class="flex items-center justify-between font-mono text-mono-sm text-light-on-surface-muted">
+              <span>Quality: 0.35</span>
+              <span>p = 0.58</span>
+            </div>
+          </article>
+
+          <article class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">chb03_01 · 18:22</span>
+              <span class="shrink-0 px-2.5 py-0.5 rounded-full bg-uncertain-container text-on-uncertain-container border border-uncertain font-label text-label-sm" data-design-text-token="label-sm">High-freq noise</span>
+            </div>
+            <svg viewBox="0 0 260 64" class="w-full h-16 bg-light-background rounded border border-light-border p-1" role="img" aria-label="Thumbnail EEG trace showing high-frequency muscle noise">
+              <polyline fill="none" stroke="#D97706" stroke-width="1.4" points="5,32 12,18 19,46 26,16 33,48 40,20 47,44 54,18 61,46 68,20 75,44 82,16 89,48 96,22 103,42 110,18 117,46 124,20 131,44 138,16 145,48 152,20 159,44 166,18 173,46 180,22 187,42 194,18 201,46 208,20 215,44 222,18 229,46 255,32"></polyline>
+            </svg>
+            <div class="flex items-center justify-between font-mono text-mono-sm text-light-on-surface-muted">
+              <span>Quality: 0.38</span>
+              <span>p = 0.51</span>
+            </div>
+          </article>
+        </section>
+
+        <!-- Right: Detail Drawer (5 cols) -->
+        <aside class="col-span-12 lg:col-span-5 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Segment Review: chb01_04</h2>
+              <span class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">06:15:04 · Reason: Motion artefact</span>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-uncertain-container text-on-uncertain-container border border-uncertain font-label text-label-sm" data-design-text-token="label-sm">UNCERTAIN</span>
+          </div>
+
+          <svg viewBox="0 0 420 140" class="w-full h-36 bg-light-background rounded-md border border-light-border p-2" role="img" aria-label="Full 4-second uncertain EEG trace for human review">
+            <polyline fill="none" stroke="#D97706" stroke-width="1.8" points="10,70 40,68 70,20 95,120 120,16 145,124 175,28 205,112 240,66 290,72 340,68 410,70"></polyline>
+          </svg>
+
+          <p class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">
+            Signal quality dropped to 0.41 on T7-P7 due to sudden high-amplitude baseline drift. NeuroMitra withheld an automated alert and routed this segment for human review.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-light-border">
+            <button type="button" class="flex-1 py-2.5 px-3 rounded bg-normal-container text-on-normal-container border border-normal font-label text-label-sm whitespace-nowrap">
+              <span data-design-text-token="label-sm">Mark Normal</span>
+            </button>
+            <button type="button" class="flex-1 py-2.5 px-3 rounded bg-seizure-container text-on-seizure-container border border-seizure font-label text-label-sm whitespace-nowrap">
+              <span data-design-text-token="label-sm">Mark Seizure</span>
+            </button>
+            <button type="button" class="py-2.5 px-4 rounded bg-light-surface-elevated text-light-on-surface border border-light-border font-label text-label-sm whitespace-nowrap">
+              <span data-design-text-token="label-sm">Skip</span>
+            </button>
+          </div>
+        </aside>
+
+      </main>
+
+      <footer class="bg-light-surface/80 backdrop-blur-md border-t border-light-border px-6 py-3 flex items-center justify-between">
+        <p class="font-body text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">
+          Research prototype. It does not diagnose epilepsy or replace clinical judgement.
+        </p>
+        <span class="font-mono text-mono-sm text-light-on-surface-muted" data-design-text-token="mono-sm">NeuroMitra v1.0 · Team TechNova</span>
+      </footer>
+    </div>
+  </div>
+
+
+</body></html>

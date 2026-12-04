@@ -1,0 +1,450 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeuroMitra — Overview</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#059669',
+        'on-primary': '#1C1C1C',
+        'primary-container': '#D1FAE5',
+        'on-primary-container': '#064E3B',
+        'info': '#0D9488',
+        'on-info': '#1D1D1D',
+        'info-container': '#CCFBF1',
+        'on-info-container': '#134E4A',
+        'normal': '#16A34A',
+        'on-normal': '#272727',
+        'normal-container': '#DCFCE7',
+        'on-normal-container': '#14532D',
+        'seizure': '#DC2626',
+        'on-seizure': '#FFFFFF',
+        'seizure-container': '#FEE2E2',
+        'on-seizure-container': '#7F1D1D',
+        'uncertain': '#D97706',
+        'on-uncertain': '#2A2A2A',
+        'uncertain-container': '#FEF3C7',
+        'on-uncertain-container': '#78350F',
+        'light-background': '#F4FBF7',
+        'light-on-background': '#06281E',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#06281E',
+        'light-surface-elevated': '#ECFDF5',
+        'light-on-surface-muted': '#3B6255',
+        'light-border': '#CBEAD9',
+        'dark-background': '#0B1220',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#121B2E',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-elevated': '#18233B',
+        'dark-on-surface-muted': '#94A3B8',
+        'dark-border': '#1F2A44',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-clock': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'alert-pulse': '1500ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'alert-pulse': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'alert-pulse': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+  <style>
+    body {
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.14), transparent 42%),
+        radial-gradient(circle at 88% 85%, rgba(5, 150, 105, 0.12), transparent 45%);
+      background-attachment: fixed;
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex bg-light-background text-light-on-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Left Sidebar -->
+    <aside class="w-64 shrink-0 min-h-[1024px] bg-light-surface/80 backdrop-blur-md border-r border-light-border flex flex-col justify-between p-4" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-6">
+        <!-- Brand -->
+        <div class="flex items-center justify-between px-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-md bg-primary-container border border-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-on-primary-container text-[20px]" aria-hidden="true">neurology</span>
+            </div>
+            <div>
+              <div class="font-headline text-headline-md text-light-on-surface leading-none" data-design-text-token="headline-md">NeuroMitra</div>
+              <div class="font-label text-label-sm text-light-on-surface-muted mt-0.5" data-design-text-token="label-sm">by TechNova</div>
+            </div>
+          </div>
+          <button type="button" aria-label="Collapse sidebar" class="text-light-on-surface-muted hover:text-light-on-surface p-1 rounded">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_left</span>
+          </button>
+        </div>
+
+        <!-- Global Selectors -->
+        <div class="flex flex-col gap-3 px-2 py-3 rounded-md bg-light-surface-elevated border border-light-border">
+          <div class="flex flex-col gap-1">
+            <label for="patient-select" class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Patient (CHB-MIT)</label>
+            <select id="patient-select" class="w-full rounded bg-light-background border border-light-border text-light-on-surface font-mono text-mono-sm px-2.5 py-1.5 focus:border-primary focus:ring-0">
+              <option selected>chb01 — Female, 11y</option>
+              <option>chb02 — Male, 11y</option>
+              <option>chb03 — Female, 14y</option>
+              <option>chb05 — Female, 7y</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="model-select" class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Detection Model</label>
+            <select id="model-select" class="w-full rounded bg-light-background border border-light-border text-light-on-surface font-body text-body-md px-2.5 py-1.5 focus:border-primary focus:ring-0">
+              <option selected>1D-CNN (Primary)</option>
+              <option>Random Forest</option>
+              <option>Compare (RF vs CNN)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Navigation -->
+        <nav aria-label="Primary navigation" class="flex flex-col gap-1">
+          <a href="#overview" aria-current="page" class="flex items-center gap-3 px-3 py-2 rounded bg-primary-container text-on-primary-container font-label text-label-lg">
+            <span class="material-symbols-outlined text-[18px] text-on-primary-container" aria-hidden="true">home</span>
+            <span data-design-text-token="label-lg">Overview</span>
+          </a>
+          <a href="#live-monitor" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">monitor_heart</span>
+            <span data-design-text-token="body-md">Live Monitor</span>
+          </a>
+          <a href="#live-sim" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">schedule</span>
+            <span data-design-text-token="body-md">2h Live Simulation</span>
+          </a>
+          <a href="#performance" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">analytics</span>
+            <span data-design-text-token="body-md">Performance</span>
+          </a>
+          <a href="#insights" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">psychology</span>
+            <span data-design-text-token="body-md">Model Insights</span>
+          </a>
+          <a href="#uncertain" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md justify-between">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">flaky</span>
+              <span data-design-text-token="body-md">Uncertain Review</span>
+            </span>
+            <span class="px-1.5 py-0.5 rounded-full bg-uncertain-container text-on-uncertain-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">6</span>
+          </a>
+          <a href="#alerts" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>
+            <span data-design-text-token="body-md">Alerts &amp; Caregiver</span>
+          </a>
+          <a href="#pipeline" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">database</span>
+            <span data-design-text-token="body-md">Data &amp; Pipeline</span>
+          </a>
+          <a href="#settings" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-muted hover:bg-light-surface-elevated hover:text-light-on-surface font-body text-body-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+            <span data-design-text-token="body-md">Settings &amp; About</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer Status -->
+      <div class="flex flex-col gap-3 pt-4 border-t border-light-border px-2">
+        <div class="flex items-center justify-between">
+          <span class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-normal" aria-hidden="true"></span>
+            <span class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Demo data</span>
+          </span>
+          <span class="font-mono text-mono-sm text-light-on-surface-muted" data-design-text-token="mono-sm">256 Hz</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">White &amp; Green Glass</span>
+          <button type="button" aria-label="Toggle light or dark theme" class="w-10 h-5 rounded-full bg-primary-container border border-primary flex items-center justify-end px-0.5">
+            <span class="w-4 h-4 rounded-full bg-primary"></span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 min-w-0 flex flex-col justify-between">
+      <!-- Top Bar -->
+      <header class="h-16 shrink-0 bg-light-surface/80 backdrop-blur-md border-b border-light-border px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">NeuroMitra</span>
+          <span class="text-light-on-surface-muted" aria-hidden="true">/</span>
+          <h1 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Overview</h1>
+          <span class="ml-2 px-2.5 py-0.5 rounded-full bg-info-container text-on-info-container border border-info font-label text-label-sm" data-design-text-token="label-sm">Research prototype</span>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <div class="relative w-64">
+            <span class="material-symbols-outlined text-[18px] text-light-on-surface-muted absolute left-3 top-2.5" aria-hidden="true">search</span>
+            <input type="search" placeholder="Search patient or recording..." aria-label="Search patient or recording" class="w-full pl-9 pr-3 py-1.5 rounded bg-light-background border border-light-border text-light-on-surface placeholder:text-light-on-surface-muted font-body text-body-md focus:border-primary focus:ring-0">
+          </div>
+
+          <button type="button" aria-label="Notifications, 3 unread alerts" class="relative p-2 rounded bg-light-surface-elevated border border-light-border text-light-on-surface hover:border-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+            <span class="absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 rounded-full bg-seizure text-on-seizure font-mono text-mono-sm flex items-center justify-center tabular-nums" data-design-text-token="mono-sm">3</span>
+          </button>
+
+          <div class="flex items-center gap-2 pl-2 border-l border-light-border">
+            <div class="w-8 h-8 rounded-full bg-primary-container border border-primary flex items-center justify-center font-label text-label-sm text-on-primary-container" data-design-text-token="label-sm">CG</div>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface leading-tight" data-design-text-token="label-sm">Caregiver Mode</span>
+              <span class="font-body text-label-sm text-light-on-surface-muted leading-tight" data-design-text-token="label-sm">Switch to Clinician</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="flex-1 p-6 max-w-[1440px] w-full mx-auto flex flex-col gap-6">
+
+        <!-- Hero Status Card + Quick Actions -->
+        <section class="grid grid-cols-12 gap-4 items-stretch">
+          <article class="col-span-12 lg:col-span-8 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-6 flex flex-col justify-between gap-4">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center gap-3">
+                  <span role="status" aria-live="polite" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-normal-container text-on-normal-container border border-normal font-label text-label-lg">
+                    <span class="material-symbols-outlined text-[20px] text-on-normal-container" aria-hidden="true">check_circle</span>
+                    <span data-design-text-token="label-lg">NORMAL</span>
+                  </span>
+                  <span class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">Patient chb01 · Last updated 2 s ago</span>
+                </div>
+                <h2 class="font-display text-display-lg text-light-on-surface mt-1" data-design-text-token="display-lg">All channels steady</h2>
+                <p class="font-body text-body-lg text-light-on-surface-muted max-w-prose" data-design-text-token="body-lg">
+                  No seizure-like activity detected across 6 scalp EEG channels. Signal quality is good (96%) and caregiver alerts are armed.
+                </p>
+              </div>
+
+              <!-- Mini Live Sparkline -->
+              <div class="w-56 bg-light-surface-elevated border border-light-border rounded-md p-3 flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">FP1-F7 Live</span>
+                  <span class="font-mono text-mono-sm text-on-normal-container tabular-nums" data-design-text-token="mono-sm">p = 0.08</span>
+                </div>
+                <svg viewBox="0 0 200 48" class="w-full h-12" role="img" aria-label="Mini live EEG sparkline showing steady baseline activity">
+                  <polyline fill="none" stroke="#16A34A" stroke-width="2" points="0,24 10,20 18,27 26,22 34,25 42,19 50,26 58,23 66,21 74,28 82,24 90,22 98,25 106,18 114,27 122,23 130,24 138,21 146,26 154,22 162,25 170,20 178,26 186,23 194,24 200,22"></polyline>
+                </svg>
+              </div>
+            </div>
+
+            <!-- 24h Status Timeline -->
+            <div class="pt-4 border-t border-light-border flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Last 24 hours status timeline (chb01)</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">1 alert · 2 uncertain segments</span>
+              </div>
+              <div class="grid grid-cols-24 gap-1 h-4" role="img" aria-label="24-hour status timeline: mostly normal green, two amber uncertain blocks, one red alert block">
+                <div class="bg-normal rounded-sm col-span-6"></div>
+                <div class="bg-uncertain rounded-sm col-span-1"></div>
+                <div class="bg-normal rounded-sm col-span-8"></div>
+                <div class="bg-seizure rounded-sm col-span-1"></div>
+                <div class="bg-normal rounded-sm col-span-3"></div>
+                <div class="bg-uncertain rounded-sm col-span-1"></div>
+                <div class="bg-normal rounded-sm col-span-4"></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Quick Actions -->
+          <article class="col-span-12 lg:col-span-4 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-6 flex flex-col justify-between gap-4">
+            <div>
+              <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Quick Actions</h2>
+              <p class="font-body text-body-md text-light-on-surface-muted mt-1" data-design-text-token="body-md">Jump straight to live playback or human review.</p>
+            </div>
+            <div class="flex flex-col gap-3">
+              <button type="button" class="w-full inline-flex items-center justify-between px-4 py-3 rounded bg-primary text-on-primary font-label text-label-lg">
+                <span class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">play_circle</span>
+                  <span data-design-text-token="label-lg">Start Live Simulation (2h)</span>
+                </span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+              </button>
+              <button type="button" class="w-full inline-flex items-center justify-between px-4 py-3 rounded bg-light-surface-elevated border border-light-border text-light-on-surface font-label text-label-lg hover:border-primary">
+                <span class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[20px] text-on-info-container" aria-hidden="true">ecg_heart</span>
+                  <span data-design-text-token="label-lg">Open EEG Replay</span>
+                </span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+              </button>
+              <button type="button" class="w-full inline-flex items-center justify-between px-4 py-3 rounded bg-light-surface-elevated border border-light-border text-light-on-surface font-label text-label-lg hover:border-uncertain">
+                <span class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[20px] text-on-uncertain-container" aria-hidden="true">flaky</span>
+                  <span data-design-text-token="label-sm" class="text-label-sm">Review Uncertain (6)</span>
+                </span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+              </button>
+            </div>
+          </article>
+        </section>
+
+        <!-- 5 KPI Tiles -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <article class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-1.5">
+            <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Seizure Sensitivity</span>
+            <span class="font-mono text-mono-clock text-light-on-surface tabular-nums" data-design-text-token="mono-clock">94.2%</span>
+            <span class="font-mono text-mono-sm text-on-normal-container tabular-nums" data-design-text-token="mono-sm">1D-CNN · LOPO</span>
+          </article>
+          <article class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-1.5">
+            <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">False Alarms / hr</span>
+            <span class="font-mono text-mono-clock text-light-on-surface tabular-nums" data-design-text-token="mono-clock">0.18</span>
+            <span class="font-mono text-mono-sm text-on-normal-container tabular-nums" data-design-text-token="mono-sm">k = 3 windows</span>
+          </article>
+          <article class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-1.5">
+            <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Median Delay</span>
+            <span class="font-mono text-mono-clock text-light-on-surface tabular-nums" data-design-text-token="mono-clock">6.4 s</span>
+            <span class="font-mono text-mono-sm text-on-info-container tabular-nums" data-design-text-token="mono-sm">From onset</span>
+          </article>
+          <article class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-1.5">
+            <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">% Uncertain</span>
+            <span class="font-mono text-mono-clock text-on-uncertain-container tabular-nums" data-design-text-token="mono-clock">3.8%</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">Routed to review</span>
+          </article>
+          <article class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-1.5">
+            <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Recordings Analysed</span>
+            <span class="font-mono text-mono-clock text-light-on-surface tabular-nums" data-design-text-token="mono-clock">42</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">10 CHB-MIT patients</span>
+          </article>
+        </section>
+
+        <!-- Recent Alerts + Model Comparison Summary -->
+        <section class="grid grid-cols-12 gap-4 items-stretch">
+          <article class="col-span-12 lg:col-span-7 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+              <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Recent Alerts</h2>
+              <a href="#alerts" class="font-label text-label-sm text-on-primary-container hover:underline" data-design-text-token="label-sm">View all history</a>
+            </div>
+            <div class="divide-y divide-dark-border">
+              <div class="py-3 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                  <span class="px-2.5 py-1 rounded-full bg-seizure-container text-on-seizure-container border border-seizure font-label text-label-sm" data-design-text-token="label-sm">SEIZURE ALERT</span>
+                  <div>
+                    <div class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">chb01_03.edf — Sustained rhythm shift</div>
+                    <div class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">09:42:18 · Confidence 0.89</div>
+                  </div>
+                </div>
+                <span class="font-label text-label-sm text-on-normal-container" data-design-text-token="label-sm">Acknowledged</span>
+              </div>
+              <div class="py-3 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                  <span class="px-2.5 py-1 rounded-full bg-uncertain-container text-on-uncertain-container border border-uncertain font-label text-label-sm" data-design-text-token="label-sm">UNCERTAIN</span>
+                  <div>
+                    <div class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">chb01_04.edf — Motion artefact on T7-P7</div>
+                    <div class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">06:15:04 · Quality 0.41</div>
+                  </div>
+                </div>
+                <span class="font-label text-label-sm text-on-uncertain-container" data-design-text-token="label-sm">Needs Review</span>
+              </div>
+              <div class="py-3 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                  <span class="px-2.5 py-1 rounded-full bg-normal-container text-on-normal-container border border-normal font-label text-label-sm" data-design-text-token="label-sm">NORMAL</span>
+                  <div>
+                    <div class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">chb01_02.edf — Baseline overnight check</div>
+                    <div class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">02:00:00 · Quality 0.98</div>
+                  </div>
+                </div>
+                <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Cleared</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="col-span-12 lg:col-span-5 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col justify-between gap-4">
+            <div>
+              <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Model Comparison Summary</h2>
+              <p class="font-body text-body-md text-light-on-surface-muted mt-1" data-design-text-token="body-md">Leave-one-patient-out benchmark across CHB-MIT.</p>
+            </div>
+            <div class="flex flex-col gap-3">
+              <div class="p-3 rounded-md bg-light-surface-elevated border border-light-border flex items-center justify-between">
+                <div>
+                  <div class="font-label text-label-lg text-on-primary-container" data-design-text-token="label-lg">1D-CNN (Active)</div>
+                  <div class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">End-to-end 4 s raw EEG windows</div>
+                </div>
+                <div class="text-right font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">
+                  <div>94.2% sens</div>
+                  <div class="text-mono-sm text-light-on-surface-muted">0.18 FA/hr</div>
+                </div>
+              </div>
+              <div class="p-3 rounded-md bg-light-surface-elevated border border-light-border flex items-center justify-between">
+                <div>
+                  <div class="font-label text-label-lg text-on-info-container" data-design-text-token="label-lg">Random Forest</div>
+                  <div class="font-body text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Band-power + spectral entropy</div>
+                </div>
+                <div class="text-right font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">
+                  <div>89.6% sens</div>
+                  <div class="text-mono-sm text-light-on-surface-muted">0.31 FA/hr</div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </section>
+
+      </main>
+
+      <!-- Sticky Footer Disclaimer -->
+      <footer class="bg-light-surface/80 backdrop-blur-md border-t border-light-border px-6 py-3 flex items-center justify-between">
+        <p class="font-body text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">
+          Research prototype. It does not diagnose epilepsy or replace clinical judgement.
+        </p>
+        <span class="font-mono text-mono-sm text-light-on-surface-muted" data-design-text-token="mono-sm">NeuroMitra v1.0 · Team TechNova</span>
+      </footer>
+    </div>
+  </div>
+
+
+</body></html>

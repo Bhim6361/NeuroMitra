@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeuroMitra — Stitch Clinical EEG Dashboard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'primary': '#059669',
+            'on-primary': '#FFFFFF',
+            'primary-container': '#D1FAE5',
+            'on-primary-container': '#064E3B',
+            'info': '#0D9488',
+            'on-info': '#FFFFFF',
+            'info-container': '#CCFBF1',
+            'on-info-container': '#134E4A',
+            'normal': '#16A34A',
+            'on-normal': '#FFFFFF',
+            'normal-container': '#DCFCE7',
+            'on-normal-container': '#14532D',
+            'seizure': '#DC2626',
+            'on-seizure': '#FFFFFF',
+            'seizure-container': '#FEE2E2',
+            'on-seizure-container': '#7F1D1D',
+            'uncertain': '#D97706',
+            'on-uncertain': '#FFFFFF',
+            'uncertain-container': '#FEF3C7',
+            'on-uncertain-container': '#78350F',
+            'light-background': '#F4FBF7',
+            'light-on-background': '#06281E',
+            'light-surface': '#FFFFFF',
+            'light-on-surface': '#06281E',
+            'light-surface-elevated': '#ECFDF5',
+            'light-on-surface-muted': '#3B6255',
+            'light-border': '#CBEAD9',
+            'dark-background': '#0B1220',
+            'dark-on-background': '#F1F5F9',
+            'dark-surface': '#121B2E',
+            'dark-on-surface': '#F1F5F9',
+            'dark-surface-elevated': '#18233B',
+            'dark-on-surface-muted': '#94A3B8',
+            'dark-border': '#1F2A44',
+          },
+          borderRadius: {
+            'sm': '4px',
+            'DEFAULT': '8px',
+            'md': '12px',
+            'lg': '16px',
+            'xl': '24px',
+            'full': '9999px',
+          },
+          fontFamily: {
+            'display': ['"Inter"', 'sans-serif'],
+            'headline': ['"Inter"', 'sans-serif'],
+            'body': ['"Inter"', 'sans-serif'],
+            'label': ['"Inter"', 'sans-serif'],
+            'mono': ['"JetBrains Mono"', 'monospace'],
+          },
+          fontSize: {
+            'display-lg': ['38px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+            'display-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+            'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+            'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+            'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+            'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+            'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+            'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+            'mono-clock': ['26px', { lineHeight: '32px', fontWeight: '700' }],
+            'mono-md': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+            'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    body {
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.14), transparent 42%),
+        radial-gradient(circle at 88% 85%, rgba(5, 150, 105, 0.12), transparent 45%);
+      background-attachment: fixed;
+    }
+    html.dark body {
+      background-color: #0B1220 !important;
+      color: #F1F5F9 !important;
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(20, 184, 166, 0.14), transparent 42%),
+        radial-gradient(circle at 88% 85%, rgba(59, 130, 246, 0.10), transparent 45%);
+    }
+    html.dark .bg-light-background { background-color: #0B1220 !important; }
+    html.dark .bg-light-surface\/80, html.dark .bg-light-surface\/85, html.dark .bg-light-surface { background-color: rgba(18, 27, 46, 0.88) !important; }
+    html.dark .bg-light-surface-elevated { background-color: #18233B !important; }
+    html.dark .border-light-border { border-color: #1F2A44 !important; }
+    html.dark .text-light-on-background, html.dark .text-light-on-surface { color: #F1F5F9 !important; }
+    html.dark .text-light-on-surface-muted { color: #94A3B8 !important; }
+    .nav-item.active {
+      background-color: #D1FAE5;
+      color: #064E3B;
+      font-weight: 600;
+    }
+    html.dark .nav-item.active {
+      background-color: rgba(20, 184, 166, 0.22);
+      color: #5EEAD4;
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+
+  <!-- Optional Sign In / Register Modal -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-light-surface border border-light-border rounded-lg p-6 shadow-xl flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-md bg-primary-container border border-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-on-primary-container text-[20px]">neurology</span>
+          </div>
+          <div>
+            <div class="font-headline text-headline-md text-light-on-surface">NeuroMitra Account</div>
+            <div class="font-label text-label-sm text-light-on-surface-muted">Salted PBKDF2 local authentication</div>
+          </div>
+        </div>
+        <button type="button" id="close-auth-modal" class="p-1 text-light-on-surface-muted hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+
+      <div class="flex rounded-md bg-light-surface-elevated border border-light-border p-1 gap-1">
+        <button type="button" id="tab-signin-btn" class="flex-1 py-1.5 rounded font-label text-label-sm bg-primary text-on-primary">Sign In</button>
+        <button type="button" id="tab-register-btn" class="flex-1 py-1.5 rounded font-label text-label-sm text-light-on-surface-muted">Register</button>
+      </div>
+
+      <div id="auth-alert" class="hidden px-3 py-2 rounded border font-body text-body-md"></div>
+
+      <form id="signin-form" class="flex flex-col gap-3">
+        <input id="login-username" type="text" value="demo" placeholder="Username" required class="w-full rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+        <input id="login-password" type="password" value="neuromitra2026" placeholder="Password" required class="w-full rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+        <button type="submit" class="w-full py-2.5 rounded bg-primary text-on-primary font-label text-label-lg">Sign In</button>
+      </form>
+
+      <form id="register-form" class="hidden flex flex-col gap-3">
+        <input id="reg-fullname" type="text" required placeholder="Full Name (e.g. Dr. A. Sharma)" class="w-full rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+        <div class="grid grid-cols-2 gap-2">
+          <input id="reg-username" type="text" required placeholder="Username" class="rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+          <select id="reg-role" class="rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+            <option>Clinician</option><option>Caregiver</option><option>Researcher</option>
+          </select>
+        </div>
+        <input id="reg-email" type="email" placeholder="Email (optional)" class="w-full rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+        <input id="reg-password" type="password" required placeholder="Password (min 6 chars)" class="w-full rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+        <button type="submit" class="w-full py-2.5 rounded bg-primary text-on-primary font-label text-label-lg">Create Account</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Stitch App Shell (Opens directly to Overview) -->
+  <div id="app-shell" class="min-h-screen flex bg-light-background text-light-on-background">
+
+    <!-- Persistent Left Sidebar (Exact Stitch Shell Parity) -->
+    <aside class="w-64 shrink-0 min-h-screen bg-light-surface/80 backdrop-blur-md border-r border-light-border flex flex-col justify-between p-4">
+      <div class="flex flex-col gap-5">
+        <div class="flex items-center justify-between px-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-md bg-primary-container border border-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-on-primary-container text-[20px]">neurology</span>
+            </div>
+            <div>
+              <div class="font-headline text-headline-md text-light-on-surface leading-none">NeuroMitra</div>
+              <div class="font-label text-label-sm text-light-on-surface-muted mt-0.5">by TechNova</div>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-[18px] text-light-on-surface-muted">dock_to_left</span>
+        </div>
+
+        <!-- Global Selectors (Patient + Detection Model) -->
+        <div class="flex flex-col gap-3 px-2 py-3 rounded-md bg-light-surface-elevated border border-light-border">
+          <div class="flex flex-col gap-1">
+            <label for="patient-select" class="font-label text-label-sm text-light-on-surface-muted">Patient (CHB-MIT)</label>
+            <select id="patient-select" class="w-full rounded bg-light-background border border-light-border text-light-on-surface font-mono text-mono-sm px-2.5 py-1.5 focus:border-primary focus:ring-0"></select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="model-select" class="font-label text-label-sm text-light-on-surface-muted">Detection Model</label>
+            <select id="model-select" class="w-full rounded bg-light-background border border-light-border text-light-on-surface font-body text-body-md px-2.5 py-1.5 focus:border-primary focus:ring-0">
+              <option value="cnn" selected>1D-CNN (Primary)</option>
+              <option value="rf">Random Forest</option>
+              <option value="compare">Compare (RF vs CNN)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- All 9 Stitch Navigation Links -->
+        <nav aria-label="Primary navigation" class="flex flex-col gap-1">
+          <button type="button" data-view="overview" class="nav-item active flex items-center gap-3 px-3 py-2 rounded text-left text-body-md">
+            <span class="material-symbols-outlined text-[18px]">home</span>
+            <span>Overview</span>
+          </button>
+          <button type="button" data-view="monitor" class="nav-item flex items-center gap-3 px-3 py-2 rounded text-left text-light-on-surface-muted hover:bg-light-surface-elevated text-body-md">
+            <span class="material-symbols-outlined text-[18px]">monitor_heart</span>
+            <span>Live Monitor</span>
+          </button>
+          <button type="button" data-view="simulation" class="nav-item flex items-center gap-3 px-3 py-2 rounded text-left text-light-on-surface-muted hover:bg-light-surface-elevated text-body-md">
+            <span class="material-symbols-outlined text-[18px]">schedule</span>
+            <span>2h Live Simulation</span>
+          </button>
+          <button type="button" data-view="performance" class="nav-item flex items-center gap-3 px-3 py-2 rounded text-left text-light-on-surface-muted hover:bg-light-surface-elevated text-body-md">
+            <span class="material-symbols-outlined text-[18px]">analytics</span>
+            <span>Performance</span>
+          </button>
+          <button type="button" data-view="insights" class="nav-item flex items-center gap-3 px-3 py-2 rounded text-left text-light-on-surface-muted hover:bg-light-surface-elevated text-body-md">
+            <span class="material-symbols-outlined text-[18px]">psychology</span>
+            <span>Model Insights</span>
+          </button>
+          <button type="button" data-view="uncertain" class="nav-item flex items-center justify-between px-3 py-2 rounded text-left text-light-on-surface-muted hover:bg-light-surface-elevated text-body-md">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[18px]">flaky</span>
+              <span>Uncertain Review</span>
+            </span>
+            <span id="nav-uncertain-count" class="px-1.5 py-0.5 rounded-full bg-uncertain-container text-on-uncertain-container font-mono text-mono-sm tabular-nums">4</span>
+          </button>
+          <button type="button" data-view="alerts" class="nav-item flex items-center justify-between px-3 py-2 rounded text-left text-light-on-surface-muted hover:bg-light-surface-elevated text-body-md">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[18px]">notifications</span>
+              <span>Alerts &amp; Caregiver</span>
+            </span>
+            <span id="nav-alert-count" class="px-1.5 py-0.5 rounded-full bg-seizure-container text-on-seizure-container font-mono text-mono-sm tabular-nums">0</span>
+          </button>
+          <button type="button" data-view="patients" class="nav-item flex items-center gap-3 px-3 py-2 rounded text-left text-light-on-surface-muted hover:bg-light-surface-elevated text-body-md">
+            <span class="material-symbols-outlined text-[18px]">database</span>
+            <span>Data &amp; Pipeline</span>
+          </button>
+          <button type="button" data-view="settings" class="nav-item flex items-center gap-3 px-3 py-2 rounded text-left text-light-on-surface-muted hover:bg-light-surface-elevated text-body-md">
+            <span class="material-symbols-outlined text-[18px]">settings</span>
+            <span>Settings &amp; About</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer Status & Theme Toggle -->
+      <div class="flex flex-col gap-3 pt-4 border-t border-light-border px-2">
+        <div class="flex items-center justify-between">
+          <span class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-normal"></span>
+            <span id="sidebar-model-pill" class="font-body text-body-md text-light-on-surface-muted">Demo data</span>
+          </span>
+          <span class="font-mono text-mono-sm text-light-on-surface-muted">256 Hz</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span id="theme-label" class="font-label text-label-sm text-light-on-surface-muted">White &amp; Green Glass</span>
+          <button type="button" id="theme-toggle-btn" aria-label="Toggle light or dark theme" class="w-10 h-5 rounded-full bg-primary-container border border-primary flex items-center justify-end px-0.5">
+            <span id="theme-toggle-knob" class="w-4 h-4 rounded-full bg-primary"></span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 min-w-0 flex flex-col justify-between">
+      <header class="h-16 shrink-0 bg-light-surface/80 backdrop-blur-md border-b border-light-border px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="font-label text-label-sm text-light-on-surface-muted">NeuroMitra</span>
+          <span class="text-light-on-surface-muted">/</span>
+          <h1 id="topbar-title" class="font-headline text-headline-md text-light-on-surface">Overview</h1>
+          <span id="topbar-mode-badge" class="ml-2 px-2.5 py-0.5 rounded-full bg-info-container text-on-info-container border border-info font-label text-label-sm">Research prototype</span>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <div class="relative w-56 hidden md:block">
+            <span class="material-symbols-outlined text-[18px] text-light-on-surface-muted absolute left-3 top-2.5">search</span>
+            <input id="global-search-input" type="search" placeholder="Search patient or recording..." class="w-full pl-9 pr-3 py-1.5 rounded bg-light-background border border-light-border text-light-on-surface placeholder:text-light-on-surface-muted font-body text-body-md focus:border-primary focus:ring-0">
+          </div>
+
+          <button type="button" id="topbar-alert-btn" class="relative p-2 rounded bg-light-surface-elevated border border-light-border text-light-on-surface hover:border-primary">
+            <span class="material-symbols-outlined text-[20px]">notifications</span>
+            <span id="topbar-alert-badge" class="absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 rounded-full bg-seizure text-on-seizure font-mono text-mono-sm flex items-center justify-center tabular-nums">0</span>
+          </button>
+
+          <button type="button" id="open-auth-btn" class="flex items-center gap-2 pl-2 border-l border-light-border text-left">
+            <div class="w-8 h-8 rounded-full bg-primary-container border border-primary flex items-center justify-center font-label text-label-sm text-on-primary-container">CG</div>
+            <div class="flex flex-col">
+              <span id="topbar-user-name" class="font-label text-label-sm text-light-on-surface leading-tight">Caregiver Mode</span>
+              <span id="topbar-user-role" class="font-body text-label-sm text-light-on-surface-muted leading-tight">Sign In / Switch</span>
+            </div>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-6 max-w-[1440px] w-full mx-auto flex flex-col gap-6">
+
+        <!-- VIEW 1: OVERVIEW (Stitch Screen 1) -->
+        <section id="view-overview" class="view-section flex flex-col gap-6">
+          <div class="grid grid-cols-12 gap-4 items-stretch">
+            <article class="col-span-12 lg:col-span-8 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-6 flex flex-col justify-between gap-4">
+              <div class="flex flex-wrap items-start justify-between gap-4">
+                <div class="flex flex-col gap-2">
+                  <div class="flex items-center gap-3">
+                    <span id="hero-status-pill" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-normal-container text-on-normal-container border border-normal font-label text-label-lg">
+                      <span class="material-symbols-outlined text-[20px]">check_circle</span>
+                      <span id="hero-status-text">NORMAL</span>
+                    </span>
+                    <span id="hero-meta-text" class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums">Patient CHB01 · Last updated 2 s ago</span>
+                  </div>
+                  <h2 id="hero-headline" class="font-display text-display-lg text-light-on-surface mt-1">All channels steady</h2>
+                  <p id="hero-summary" class="font-body text-body-lg text-light-on-surface-muted max-w-prose">
+                    No seizure-like activity detected across 6 scalp EEG channels. Signal quality is good (96%) and caregiver alerts are armed.
+                  </p>
+                </div>
+                <div class="w-56 bg-light-surface-elevated border border-light-border rounded-md p-3 flex flex-col gap-2">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label text-label-sm text-light-on-surface-muted">FP1-F7 Live</span>
+                    <span id="hero-prob-readout" class="font-mono text-mono-sm text-on-normal-container tabular-nums">p = 0.08</span>
+                  </div>
+                  <svg viewBox="0 0 200 48" class="w-full h-12">
+                    <polyline fill="none" stroke="#16A34A" stroke-width="2" points="0,24 10,20 18,27 26,22 34,25 42,19 50,26 58,23 66,21 74,28 82,24 90,22 98,25 106,18 114,27 122,23 130,24 138,21 146,26 154,22 162,25 170,20 178,26 186,23 194,24 200,22"></polyline>
+                  </svg>
+                </div>
+              </div>
+              <div class="pt-4 border-t border-light-border flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-sm text-light-on-surface-muted">Last 24 hours status timeline</span>
+                  <span id="hero-window-counts" class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums">1 alert · 2 uncertain segments (DEMO)</span>
+                </div>
+                <div class="grid grid-cols-12 gap-1 h-4">
+                  <div class="bg-normal rounded-sm col-span-3"></div>
+                  <div class="bg-uncertain rounded-sm col-span-1"></div>
+                  <div class="bg-normal rounded-sm col-span-4"></div>
+                  <div class="bg-seizure rounded-sm col-span-1"></div>
+                  <div class="bg-normal rounded-sm col-span-2"></div>
+                  <div class="bg-uncertain rounded-sm col-span-1"></div>
+                </div>
+              </div>
+            </article>
+
+            <article class="col-span-12 lg:col-span-4 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-6 flex flex-col justify-between gap-4">
+              <div>
+                <h2 class="font-headline text-headline-md text-light-on-surface">Quick Actions</h2>
+                <p class="font-body text-body-md text-light-on-surface-muted mt-1">Jump straight to live playback, EEG upload, or human review.</p>
+              </div>
+              <div class="flex flex-col gap-3">
+                <button type="button" data-jump="simulation" class="w-full inline-flex items-center justify-between px-4 py-3 rounded bg-primary text-on-primary font-label text-label-lg">
+                  <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[20px]">play_circle</span><span>Start Live Simulation (2h)</span></span>
+                  <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+                </button>
+                <button type="button" data-jump="monitor" class="w-full inline-flex items-center justify-between px-4 py-3 rounded bg-light-surface-elevated border border-light-border text-light-on-surface font-label text-label-lg hover:border-primary">
+                  <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[20px] text-on-info-container">ecg_heart</span><span>Open EEG Upload &amp; Replay</span></span>
+                  <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+                </button>
+                <button type="button" data-jump="uncertain" class="w-full inline-flex items-center justify-between px-4 py-3 rounded bg-light-surface-elevated border border-light-border text-light-on-surface font-label text-label-lg hover:border-uncertain">
+                  <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[20px] text-on-uncertain-container">flaky</span><span>Review Uncertain (<span id="qa-uncertain-count">4</span>)</span></span>
+                  <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+                </button>
+              </div>
+            </article>
+          </div>
+
+          <!-- 5 Stitch KPI Tiles -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <article class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-1">
+              <span class="font-label text-label-sm text-light-on-surface-muted">Active Patient</span>
+              <span id="kpi-patient-code" class="font-mono text-mono-clock text-light-on-surface tabular-nums">CHB01</span>
+              <span id="kpi-patient-name" class="font-mono text-mono-sm text-on-primary-container truncate">Demo Patient</span>
+            </article>
+            <article class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-1">
+              <span class="font-label text-label-sm text-light-on-surface-muted">Analyses Saved</span>
+              <span id="kpi-analyses-count" class="font-mono text-mono-clock text-light-on-surface tabular-nums">0</span>
+              <span class="font-mono text-mono-sm text-on-normal-container">SQLite persisted</span>
+            </article>
+            <article class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-1">
+              <span class="font-label text-label-sm text-light-on-surface-muted">Active Alerts</span>
+              <span id="kpi-alerts-count" class="font-mono text-mono-clock text-light-on-surface tabular-nums">0</span>
+              <span class="font-mono text-mono-sm text-light-on-surface-muted">Caregiver queue</span>
+            </article>
+            <article class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-1">
+              <span class="font-label text-label-sm text-light-on-surface-muted">Mean Quality Score</span>
+              <span id="kpi-quality-score" class="font-mono text-mono-clock text-light-on-surface tabular-nums">—</span>
+              <span class="font-mono text-mono-sm text-on-info-container">Signal gating</span>
+            </article>
+            <article class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-1">
+              <span class="font-label text-label-sm text-light-on-surface-muted">GroupKFold ROC-AUC</span>
+              <span id="kpi-roc-auc" class="font-mono text-mono-clock text-light-on-surface tabular-nums">0.7979</span>
+              <span class="font-mono text-mono-sm text-light-on-surface-muted">18 CHB-MIT patients</span>
+            </article>
+          </div>
+        </section>
+
+        <!-- VIEW 2: LIVE MONITOR & EEG UPLOAD -->
+        <section id="view-monitor" class="view-section hidden flex flex-col gap-6">
+          <div class="grid grid-cols-12 gap-6 items-start">
+            <article class="col-span-12 lg:col-span-5 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <h2 class="font-headline text-headline-md text-light-on-surface">Upload &amp; Preprocess EEG</h2>
+                <span class="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">CSV / EDF</span>
+              </div>
+              <input id="eeg-file-input" type="file" accept=".csv,.edf" class="w-full rounded border border-light-border bg-light-background p-2 text-body-md">
+              <button type="button" id="load-demo-csv-btn" class="w-full py-2 px-3 rounded bg-light-surface-elevated border border-light-border text-light-on-surface font-label text-label-sm hover:border-primary">
+                Load 12s Synthetic Multi-Channel Test CSV (Demo)
+              </button>
+
+              <div id="inspect-box" class="hidden flex flex-col gap-3 pt-3 border-t border-light-border">
+                <div class="grid grid-cols-3 gap-2 font-mono text-mono-sm">
+                  <div class="p-2 rounded bg-light-surface-elevated border border-light-border">Format: <strong id="insp-format">—</strong></div>
+                  <div class="p-2 rounded bg-light-surface-elevated border border-light-border">Samples: <strong id="insp-samples">0</strong></div>
+                  <div class="p-2 rounded bg-light-surface-elevated border border-light-border">Missing: <strong id="insp-missing">0</strong></div>
+                </div>
+                <div>
+                  <label class="font-label text-label-sm text-light-on-surface-muted">Select EEG Channels</label>
+                  <select id="insp-channels" multiple class="mt-1 w-full rounded bg-light-background border border-light-border text-mono-sm p-2 h-24"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="font-label text-label-sm text-light-on-surface-muted">Sampling Rate (Hz)</label>
+                    <input id="insp-sfreq" type="number" value="256" min="1" max="4096" class="mt-1 w-full rounded bg-light-background border border-light-border px-2.5 py-1.5 text-mono-sm">
+                  </div>
+                  <div>
+                    <label class="font-label text-label-sm text-light-on-surface-muted">Missing Value Strategy</label>
+                    <select id="insp-missing-strategy" class="mt-1 w-full rounded bg-light-background border border-light-border px-2.5 py-1.5 text-body-md">
+                      <option value="linear">Linear interpolation</option>
+                      <option value="ffill">Forward-fill</option>
+                      <option value="drop">Drop missing rows</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="font-label text-label-sm text-light-on-surface-muted">BP Low (Hz)</label>
+                    <input id="insp-bp-low" type="number" step="0.5" value="0.5" class="mt-1 w-full rounded bg-light-background border border-light-border px-2 py-1 text-mono-sm">
+                  </div>
+                  <div>
+                    <label class="font-label text-label-sm text-light-on-surface-muted">BP High (Hz)</label>
+                    <input id="insp-bp-high" type="number" step="1" value="45" class="mt-1 w-full rounded bg-light-background border border-light-border px-2 py-1 text-mono-sm">
+                  </div>
+                  <div>
+                    <label class="font-label text-label-sm text-light-on-surface-muted">Notch (Hz)</label>
+                    <select id="insp-notch" class="mt-1 w-full rounded bg-light-background border border-light-border px-2 py-1 text-mono-sm">
+                      <option value="50">50 Hz</option><option value="60">60 Hz</option><option value="0">Off</option>
+                    </select>
+                  </div>
+                </div>
+                <button type="button" id="run-analysis-btn" class="w-full py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-95">
+                  Preprocess, Check Quality &amp; Run AI Detection
+                </button>
+              </div>
+            </article>
+
+            <article class="col-span-12 lg:col-span-7 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="font-headline text-headline-md text-light-on-surface">Multi-Channel Scalp EEG Waveform</h2>
+                  <p id="waveform-subtitle" class="font-mono text-mono-sm text-light-on-surface-muted">Awaiting EEG upload or demo signal</p>
+                </div>
+                <span id="analysis-result-badge" class="px-3 py-1 rounded-full bg-normal-container text-on-normal-container border border-normal font-label text-label-sm">READY</span>
+              </div>
+              <canvas id="eeg-canvas" width="760" height="280" class="w-full h-72 bg-light-background rounded-md border border-light-border"></canvas>
+              <div class="overflow-x-auto max-h-60 border border-light-border rounded">
+                <table class="w-full text-left border-collapse text-mono-sm font-mono">
+                  <thead class="bg-light-surface-elevated border-b border-light-border">
+                    <tr><th class="px-3 py-2">Win</th><th class="px-3 py-2">Time (s)</th><th class="px-3 py-2">Category</th><th class="px-3 py-2">Prob</th><th class="px-3 py-2">Quality</th><th class="px-3 py-2">Issues</th></tr>
+                  </thead>
+                  <tbody id="window-results-tbody" class="divide-y divide-light-border">
+                    <tr><td colspan="6" class="px-3 py-4 text-center text-light-on-surface-muted">No analysis windows yet.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- VIEW 3: 2H LIVE SIMULATION (Stitch Screen 3) -->
+        <section id="view-simulation" class="view-section hidden flex flex-col gap-5">
+          <div id="sim-top-card" class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <span id="sim-status-badge" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-normal-container text-on-normal-container border border-normal font-label text-label-lg">
+                <span class="material-symbols-outlined text-[22px]">check_circle</span>
+                <span id="sim-status-text">NORMAL</span>
+              </span>
+              <div>
+                <div class="font-label text-label-sm text-light-on-surface-muted">Time to annotated onset (Demo)</div>
+                <div id="sim-clock" class="font-mono text-mono-clock text-light-on-surface tabular-nums">T-02:00:00</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" id="sim-play-btn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-primary text-on-primary font-label text-label-lg">
+                <span class="material-symbols-outlined text-[18px]">play_arrow</span>
+                <span id="sim-play-label">Play (300x)</span>
+              </button>
+              <button type="button" id="sim-reset-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-light-surface-elevated border border-light-border text-light-on-surface font-label text-label-lg">
+                <span class="material-symbols-outlined text-[18px]">restart_alt</span>
+                <span>Reset</span>
+              </button>
+              <button type="button" id="sim-jump-alert-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-seizure-container text-on-seizure-container border border-seizure font-label text-label-sm">
+                Scrub to T-00:00:08 (Alert)
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-light-on-surface-muted">2-Hour Continuous Timeline (chb01_03.edf · T-02:00:00 → T-00:00:00)</span>
+              <span id="sim-progress-label" class="font-mono text-mono-sm text-light-on-surface-muted">0%</span>
+            </div>
+            <input id="sim-scrubber" type="range" min="0" max="100" value="0" class="w-full accent-emerald-600">
+          </div>
+
+          <div class="grid grid-cols-12 gap-4 items-stretch">
+            <article class="col-span-12 lg:col-span-8 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-4 flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <h2 class="font-headline text-headline-md text-light-on-surface">6-Channel Scalp EEG (30 s window)</h2>
+                <span id="sim-wave-caption" class="font-mono text-mono-sm text-on-normal-container">Resting alpha/beta rhythm</span>
+              </div>
+              <svg viewBox="0 0 760 220" class="w-full h-56 bg-light-background rounded-md border border-light-border p-2">
+                <g font-family="JetBrains Mono" font-size="11" fill="#3B6255">
+                  <text x="8" y="25">FP1-F7</text><text x="8" y="60">F7-T7</text><text x="8" y="95">T7-P7</text>
+                  <text x="8" y="130">P7-O1</text><text x="8" y="165">FP1-F3</text><text x="8" y="200">F3-C3</text>
+                </g>
+                <g id="sim-svg-lines" fill="none" stroke="#16A34A" stroke-width="1.6">
+                  <polyline points="75,22 140,20 205,24 270,19 335,25 400,21 465,24 530,20 595,25 660,21 745,23"></polyline>
+                  <polyline points="75,57 140,55 205,59 270,54 335,60 400,56 465,59 530,55 595,60 660,56 745,58"></polyline>
+                  <polyline points="75,92 140,90 205,94 270,89 335,95 400,91 465,94 530,90 595,95 660,91 745,93"></polyline>
+                  <polyline points="75,127 140,125 205,129 270,124 335,130 400,126 465,129 530,125 595,130 660,126 745,128"></polyline>
+                  <polyline points="75,162 140,160 205,164 270,159 335,165 400,161 465,164 530,160 595,165 660,161 745,163"></polyline>
+                  <polyline points="75,197 140,195 205,199 270,194 335,200 400,196 465,199 530,195 595,200 660,196 745,198"></polyline>
+                </g>
+              </svg>
+            </article>
+            <article class="col-span-12 lg:col-span-4 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col justify-between gap-4">
+              <div>
+                <span class="font-label text-label-sm text-on-primary-container">SIMULATED CAREGIVER PUSH</span>
+                <h3 class="font-headline text-headline-md text-light-on-surface mt-1">Notification Preview</h3>
+                <p id="sim-push-text" class="font-body text-body-md text-light-on-surface-muted mt-2">Monitoring normal baseline. Alert triggers automatically at pre-onset ramp.</p>
+              </div>
+              <button type="button" id="sim-log-alert-btn" class="w-full py-2.5 rounded bg-primary text-on-primary font-label text-label-lg">Log Simulation Alert to DB</button>
+            </article>
+          </div>
+        </section>
+
+        <!-- VIEW 4: PERFORMANCE & EVALUATION (Stitch Screen 4) -->
+        <section id="view-performance" class="view-section hidden flex flex-col gap-6">
+          <div class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg overflow-hidden">
+            <div class="px-5 py-4 border-b border-light-border flex items-center justify-between">
+              <div>
+                <h2 class="font-headline text-headline-md text-light-on-surface">Measured GroupKFold Evaluation (ml/eval_cached_output.txt)</h2>
+                <p id="eval-meta-subtitle" class="font-body text-body-md text-light-on-surface-muted">Loading cached evaluation metrics...</p>
+              </div>
+              <span id="eval-auc-pill" class="px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-mono text-mono-sm">ROC-AUC: —</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-light-surface-elevated border-b border-light-border font-label text-label-sm text-light-on-surface-muted uppercase">
+                  <tr>
+                    <th class="px-4 py-3">Threshold</th><th class="px-4 py-3">True Normal (TN)</th><th class="px-4 py-3">False Alarm (FP)</th>
+                    <th class="px-4 py-3">Missed (FN)</th><th class="px-4 py-3">True Seizure (TP)</th><th class="px-4 py-3">Precision</th><th class="px-4 py-3">Recall</th><th class="px-4 py-3">F1</th>
+                  </tr>
+                </thead>
+                <tbody id="eval-thresholds-tbody" class="divide-y divide-light-border font-mono text-mono-md tabular-nums"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: MODEL INSIGHTS -->
+        <section id="view-insights" class="view-section hidden grid grid-cols-12 gap-6 items-start">
+          <article class="col-span-12 lg:col-span-7 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <h2 class="font-headline text-headline-md text-light-on-surface">Top 15 Random Forest EEG Features (DEMO)</h2>
+              <span class="px-2.5 py-0.5 rounded-full bg-info-container text-on-info-container font-label text-label-sm">21 Features (ml/train_all.py)</span>
+            </div>
+            <div id="rf-features-bars" class="flex flex-col gap-2 font-mono text-mono-sm"></div>
+          </article>
+          <article class="col-span-12 lg:col-span-5 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col gap-3">
+            <h2 class="font-headline text-headline-md text-light-on-surface">CHB-MIT &amp; Spectral Bands</h2>
+            <p class="font-body text-body-md text-light-on-surface-muted">
+              Features cover Delta (0.5–4 Hz), Theta (4–8 Hz), Alpha (8–13 Hz), Beta (13–30 Hz), and Gamma (30–45 Hz) relative/log power plus time-domain std, peak-to-peak, and line length across 4s windows (50% overlap).
+            </p>
+            <div class="p-3 rounded bg-light-surface-elevated border border-light-border font-body text-body-md">
+              During pre-ictal transitions, rhythmic spike-waves elevate <strong>line_length_max</strong> and <strong>theta/delta relative power</strong> over resting alpha rhythms.
+            </div>
+          </article>
+        </section>
+
+        <!-- VIEW 6: SIGNAL QUALITY & UNCERTAIN REVIEW (Exact Stitch Screen 6) -->
+        <section id="view-uncertain" class="view-section hidden grid grid-cols-12 gap-6 items-start">
+          <div id="uncertain-gallery" class="col-span-12 lg:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+          <aside class="col-span-12 lg:col-span-5 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 id="uncertain-drawer-title" class="font-headline text-headline-md text-light-on-surface">Segment Review</h2>
+                <span id="uncertain-drawer-meta" class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums">Select an UNCERTAIN segment</span>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-uncertain-container text-on-uncertain-container border border-uncertain font-label text-label-sm">UNCERTAIN</span>
+            </div>
+
+            <svg viewBox="0 0 420 140" class="w-full h-36 bg-light-background rounded-md border border-light-border p-2">
+              <polyline fill="none" stroke="#D97706" stroke-width="1.8" points="10,70 40,68 70,20 95,120 120,16 145,124 175,28 205,112 240,66 290,72 340,68 410,70"></polyline>
+            </svg>
+
+            <p id="uncertain-drawer-desc" class="font-body text-body-md text-light-on-surface-muted">
+              NeuroMitra withheld an automated alert and routed this segment for human review.
+            </p>
+            <input id="uncertain-review-note" type="text" placeholder="Optional clinical/caregiver note..." class="w-full rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-light-border">
+              <button type="button" id="btn-mark-normal" class="flex-1 py-2.5 px-3 rounded bg-normal-container text-on-normal-container border border-normal font-label text-label-sm whitespace-nowrap">Mark Normal</button>
+              <button type="button" id="btn-mark-seizure" class="flex-1 py-2.5 px-3 rounded bg-seizure-container text-on-seizure-container border border-seizure font-label text-label-sm whitespace-nowrap">Mark Seizure</button>
+              <button type="button" id="btn-mark-skip" class="py-2.5 px-4 rounded bg-light-surface-elevated text-light-on-surface border border-light-border font-label text-label-sm whitespace-nowrap">Skip</button>
+            </div>
+          </aside>
+        </section>
+
+        <!-- VIEW 7: ALERTS & CAREGIVER + MOBILE VIEW (Stitch Screen 7) -->
+        <section id="view-alerts" class="view-section hidden grid grid-cols-12 gap-6 items-start">
+          <div class="col-span-12 lg:col-span-8 flex flex-col gap-4">
+            <div class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="font-headline text-headline-md text-light-on-surface">Caregiver Alert History</h2>
+                <p id="notif-caps-banner" class="font-body text-body-md text-light-on-surface-muted">Checking notification channels...</p>
+              </div>
+              <button type="button" id="trigger-test-alert-btn" class="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-sm">Trigger Test Alert</button>
+            </div>
+
+            <div class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead class="bg-light-surface-elevated border-b border-light-border font-label text-label-sm text-light-on-surface-muted uppercase">
+                    <tr><th class="px-4 py-3">Time</th><th class="px-4 py-3">Category</th><th class="px-4 py-3">Severity</th><th class="px-4 py-3">Delivery</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Action</th></tr>
+                  </thead>
+                  <tbody id="alerts-tbody" class="divide-y divide-light-border text-body-md"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-span-12 lg:col-span-4 flex justify-center">
+            <div class="w-full max-w-[390px] bg-light-surface/85 backdrop-blur-md border border-light-border rounded-xl p-4 flex flex-col gap-4 shadow-sm">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-on-primary-container text-[20px]">neurology</span>
+                  <span class="font-headline text-headline-md">NeuroMitra</span>
+                </div>
+                <span id="mobile-patient-label" class="font-mono text-mono-sm text-light-on-surface-muted">CHB01 · Caregiver</span>
+              </div>
+              <div id="mobile-alert-box" class="bg-light-surface border border-normal rounded-lg p-4 text-center flex flex-col items-center gap-2">
+                <span id="mobile-status-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-normal-container text-on-normal-container border border-normal font-label text-label-sm">NORMAL</span>
+                <h3 id="mobile-headline" class="font-display text-display-lg-mobile text-light-on-surface">All steady</h3>
+                <p id="mobile-subtext" class="font-body text-body-md text-light-on-surface-muted">No active caregiver alerts.</p>
+              </div>
+              <button type="button" id="mobile-ack-btn" class="w-full py-2.5 rounded bg-primary text-on-primary font-label text-label-lg">Acknowledge Latest Alert</button>
+              <button type="button" class="w-full py-3 rounded-lg bg-seizure text-on-seizure font-label text-label-lg inline-flex items-center justify-center gap-2">
+                <span class="material-symbols-outlined text-[18px]">call</span>
+                <span>Emergency Call (Demo)</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 8: DATA & PIPELINE + PATIENTS & HISTORY -->
+        <section id="view-patients" class="view-section hidden flex flex-col gap-6">
+          <div class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col gap-3">
+            <h2 class="font-headline text-headline-md text-light-on-surface">Processing Pipeline &amp; Privacy</h2>
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-2 font-mono text-mono-sm text-center">
+              <div class="p-3 rounded bg-light-surface-elevated border border-light-border">1. EEG Files (.edf/.csv)</div>
+              <div class="p-3 rounded bg-light-surface-elevated border border-light-border">2. 0.5–45 Hz + Notch + 4s</div>
+              <div class="p-3 rounded bg-light-surface-elevated border border-light-border">3. RF / 1D-CNN</div>
+              <div class="p-3 rounded bg-light-surface-elevated border border-light-border">4. NORMAL / SEIZURE / UNCERTAIN</div>
+              <div class="p-3 rounded bg-light-surface-elevated border border-light-border">5. Caregiver Alert</div>
+            </div>
+            <p class="font-body text-body-md text-on-primary-container">Public de-identified EEG files. Local outputs only (CSV/JSON) + optional local SQLite persistence.</p>
+          </div>
+
+          <div class="grid grid-cols-12 gap-6">
+            <article class="col-span-12 lg:col-span-6 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col gap-3">
+              <h2 class="font-headline text-headline-md text-light-on-surface">Register Patient</h2>
+              <form id="patient-create-form" class="grid grid-cols-2 gap-3">
+                <input id="p-code" type="text" placeholder="Code (e.g. CHB02)" required class="rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+                <input id="p-name" type="text" placeholder="Full Name" required class="rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+                <input id="p-age" type="number" placeholder="Age" class="rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+                <select id="p-sex" class="rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+                  <option>Female</option><option>Male</option><option>Other</option><option>Unspecified</option>
+                </select>
+                <input id="p-notes" type="text" placeholder="Clinical notes..." class="col-span-2 rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+                <button type="submit" class="col-span-2 py-2 rounded bg-primary text-on-primary font-label text-label-lg">Register Patient</button>
+              </form>
+            </article>
+
+            <article class="col-span-12 lg:col-span-6 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col gap-3">
+              <h2 class="font-headline text-headline-md text-light-on-surface">Register &amp; Link Caregiver</h2>
+              <form id="caregiver-create-form" class="grid grid-cols-2 gap-3">
+                <input id="cg-name" type="text" placeholder="Caregiver Name" required class="rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+                <input id="cg-rel" type="text" value="Family Caregiver" class="rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+                <input id="cg-phone" type="text" placeholder="Phone (+91...)" class="rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+                <input id="cg-email" type="email" placeholder="Email" class="rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+                <select id="cg-channel" class="col-span-2 rounded bg-light-background border border-light-border px-3 py-2 text-body-md">
+                  <option>Local Demo Log</option><option>Email</option><option>SMS</option><option>WhatsApp</option>
+                </select>
+                <button type="submit" class="col-span-2 py-2 rounded bg-primary text-on-primary font-label text-label-lg">Save &amp; Link to Active Patient</button>
+              </form>
+            </article>
+          </div>
+
+          <article class="bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg overflow-hidden">
+            <div class="px-5 py-4 border-b border-light-border flex items-center justify-between">
+              <h2 class="font-headline text-headline-md text-light-on-surface">Persisted Analysis History</h2>
+              <button type="button" id="export-history-csv-btn" class="px-3 py-1.5 rounded bg-light-surface-elevated border border-light-border font-label text-label-sm">Export CSV</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-light-surface-elevated border-b border-light-border font-label text-label-sm text-light-on-surface-muted uppercase">
+                  <tr><th class="px-4 py-3">ID</th><th class="px-4 py-3">Timestamp</th><th class="px-4 py-3">File</th><th class="px-4 py-3">Mode</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Prob</th><th class="px-4 py-3">Quality</th><th class="px-4 py-3">Windows</th></tr>
+                </thead>
+                <tbody id="history-tbody" class="divide-y divide-light-border font-mono text-mono-sm"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- VIEW 9: SETTINGS & ABOUT -->
+        <section id="view-settings" class="view-section hidden grid grid-cols-12 gap-6 items-start">
+          <article class="col-span-12 lg:col-span-7 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col gap-4">
+            <h2 class="font-headline text-headline-md text-light-on-surface">Detection &amp; Preprocessing Settings</h2>
+            <form id="settings-form" class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="font-label text-label-sm text-light-on-surface-muted">Seizure Threshold</label>
+                <input id="set-threshold" type="number" step="0.05" min="0.05" max="0.95" class="mt-1 w-full rounded bg-light-background border border-light-border px-3 py-2 text-mono-sm">
+              </div>
+              <div>
+                <label class="font-label text-label-sm text-light-on-surface-muted">Uncertain Margin</label>
+                <input id="set-margin" type="number" step="0.02" min="0" max="0.30" class="mt-1 w-full rounded bg-light-background border border-light-border px-3 py-2 text-mono-sm">
+              </div>
+              <div>
+                <label class="font-label text-label-sm text-light-on-surface-muted">Default Sampling Rate (Hz)</label>
+                <input id="set-sfreq" type="number" step="16" min="32" max="2048" class="mt-1 w-full rounded bg-light-background border border-light-border px-3 py-2 text-mono-sm">
+              </div>
+              <div>
+                <label class="font-label text-label-sm text-light-on-surface-muted">Notch Filter (Hz)</label>
+                <input id="set-notch" type="number" step="10" min="0" max="60" class="mt-1 w-full rounded bg-light-background border border-light-border px-3 py-2 text-mono-sm">
+              </div>
+              <button type="submit" class="col-span-2 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg">Save Settings to Database</button>
+            </form>
+            <div id="settings-saved-msg" class="hidden text-on-normal-container font-label text-label-sm">Settings saved.</div>
+          </article>
+
+          <article class="col-span-12 lg:col-span-5 bg-light-surface/80 backdrop-blur-md border border-light-border rounded-lg p-5 flex flex-col gap-3">
+            <h2 class="font-headline text-headline-md text-light-on-surface">About NeuroMitra · Team TechNova</h2>
+            <p id="settings-model-detail" class="font-body text-body-md text-light-on-surface-muted">Checking...</p>
+            <div class="text-body-md text-light-on-surface">
+              <strong>Team Members:</strong> Abhishek J, Aditya G, Anagha N. P., Bhimashi M
+            </div>
+            <div class="p-3 rounded bg-light-surface-elevated border border-light-border font-mono text-mono-sm text-light-on-surface-muted">
+              Run <code>python ml/train_all.py</code> or place a bundle at <code>ml/seizure_model.pkl</code> to switch from Demonstration Mode to trained ML inference.
+            </div>
+          </article>
+        </section>
+
+      </main>
+
+      <footer class="bg-light-surface/80 backdrop-blur-md border-t border-light-border px-6 py-3 flex items-center justify-between">
+        <p class="font-body text-label-sm text-light-on-surface-muted">
+          Research prototype. It does not diagnose epilepsy or replace clinical judgement.
+        </p>
+        <span class="font-mono text-mono-sm text-light-on-surface-muted">NeuroMitra v1.0 · Team TechNova</span>
+      </footer>
+    </div>
+  </div>
+
+  <script src="/stitch-assets/app.js"></script>
+</body>
+</html>
